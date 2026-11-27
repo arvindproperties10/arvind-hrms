@@ -3332,9 +3332,12 @@ function payFor(id, ym){
   const lates = latesIn(id, ym), lateLop = lateLopDays(lates); lop += lateLop;
   const paid = Math.max(0, eligible - lop);
   const gross = monthlyPay(s);
-  const f = working ? paid/working : 0;
-  const earned = Math.round(gross*f), lopAmt = gross - earned;
-  return {working, eligible, paid, lop, leaveLop, lates, lateLop, unmarked, present, leave, gross, earned, lopAmt, net:earned, hasSalary: gross>0};
+  // 30-day rule: one day's pay is monthly pay ÷ 30, whatever the length of the month
+  let notOnRolls = 0; for(let d=1; d<=dim; d++){ const ds = `${y}-${pad(m)}-${pad(d)}`; if((e.joined && ds < e.joined) || (e.exitDate && ds > e.exitDate)) notOnRolls++; }
+  const perDay = gross/30;
+  const earned = notOnRolls ? Math.round(perDay * Math.min(30, Math.max(0, dim - notOnRolls - lop))) : Math.max(0, Math.round(gross - perDay*lop));
+  const lopAmt = gross - earned;
+  return {perDay: Math.round(perDay), working, eligible, paid, lop, leaveLop, lates, lateLop, unmarked, present, leave, gross, earned, lopAmt, net:earned, hasSalary: gross>0};
 }
 function rowFor(id, ym){ const r = runFinal(ym) ? S.runs[ym].rows?.[id] : null; return r ? r : payFor(id, ym); }
 function payList(ym){
@@ -4965,7 +4968,7 @@ payroll(){
    `<div class="tablewrap fill stickyhead"><table class="t-pay"><thead><tr><th>Employee</th><th class="num">Paid days</th><th class="num">LOP</th><th class="num">Monthly pay</th><th class="num">LOP deduction</th><th class="num">Net pay</th></tr></thead><tbody>
    ${rows.map(({e,p})=>`<tr class="click" data-slip="${e.id}"><td>${who(e, e.dept)}</td><td class="num">${p.paid} / ${p.working}${p.lop?`<button type="button" class="pill bad lop-btn lop-mini" data-lop="${e.id}" data-ym="${ym}">LOP ${p.lop}</button>`:""}</td><td class="num">${p.lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${p.lop}</button>`:"0"}</td><td class="num">${p.hasSalary?inr(p.gross):`<span class="pill warn">Salary not set</span>`}</td><td class="num">${p.lopAmt?`−${inr(p.lopAmt)}`:"—"}</td><td class="num"><b>${inr(p.net)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No employees on the rolls this month.</td></tr>`}
    </tbody>${rows.length?`<tfoot><tr><td>Total · ${rows.length} employees</td><td></td><td></td><td class="num">${inr(T.gross)}</td><td class="num">${T.lopAmt?`−${inr(T.lopAmt)}`:"—"}</td><td class="num">${inr(T.net)}</td></tr></tfoot>`:""}</table></div>
-   <p class="note">Net pay is monthly pay × paid days ÷ working days. Absences, half days and leave beyond the paid-leave balance count as loss of pay. No PF, ESI or professional tax is deducted. Incentives are paid separately on the ${C.incDay}th. Select a row to see the payslip.</p>`;
+   <p class="note">One day's pay is monthly pay ÷ 30, in every month. Each loss-of-pay day takes off one day's pay; someone who joins or leaves mid-month is paid for each day on the rolls at the same rate. Absences, half days and leave beyond the paid-leave balance count as loss of pay. No PF, ESI or professional tax is deducted. Incentives are paid separately on the ${C.incDay}th. Select a row to see the payslip.</p>`;
 },
 
 incentives(){
@@ -5373,7 +5376,7 @@ function slipDrawer(id){
     <div class="top"><div><b>Srigandha Properties</b><div style="opacity:.85;font-size:12.5px">Payslip for ${monthName(ym)}${runFinal(ym)?" · Final":" · Draft"}</div></div><div style="text-align:right"><b>${esc(e.name)}</b><div style="opacity:.85;font-size:12.5px">${esc(e.code)} · ${esc(e.designation||"")}</div></div></div>
     <div class="rows">
       <div class="col"><span class="h">Attendance</span>${ln("Working days",p.working)}${ln("Days on rolls",p.eligible)}${ln("Paid leave",p.leave)}${ln("Loss of pay",p.lop)}${p.lateLop?ln(`incl. ${p.lates} late / short days`,p.lateLop):""}${ln("Paid days",p.paid,"t")}</div>
-      <div class="col"><span class="h">Earnings</span>${ln("Monthly pay",inr(p.gross))}${ln("Loss of pay",p.lopAmt?"−"+inr(p.lopAmt):"—")}${ln("Earned",inr(p.earned),"t")}</div>
+      <div class="col"><span class="h">Earnings</span>${ln("Monthly pay",inr(p.gross))}${p.gross?ln("One day (÷ 30)",inr(p.perDay ?? Math.round(p.gross/30))):""}${ln("Loss of pay",p.lopAmt?"−"+inr(p.lopAmt):"—")}${ln("Earned",inr(p.earned),"t")}</div>
     </div>
     <div class="rows" style="border-top:1px solid var(--line)">
       <div class="col"><span class="h">Employee</span>${ln("Role",esc(e.dept))}${ln("Location",esc(e.location||"—"))}</div>
@@ -6557,7 +6560,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261121113037";
+window.APP_VERSION = "20261127075444";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
