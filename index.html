@@ -4891,13 +4891,13 @@ dashboard(){
 
 employees(){
   const q = UI.empQ.toLowerCase();
-  const list = empList().filter(e => (!UI.empDept || e.dept===UI.empDept) && (!UI.empTeam || e.reportsTo===UI.empTeam || e.id===UI.empTeam) && (UI.empStatus==="All" || (e.status||"Active")===UI.empStatus) && (!q || [e.name,e.code,e.designation,e.phone,e.companyPhone].join(" ").toLowerCase().includes(q))).sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b));
+  const list = empFiltered();
   const tls = leaders();
   const tools = `<input type="search" id="empQ" placeholder="Search name, code, role" value="${esc(UI.empQ)}" style="width:210px">
     <select id="empDept"><option value="">All roles</option>${DEPTS.map(d=>`<option ${UI.empDept===d?"selected":""}>${esc(d)}</option>`).join("")}</select>
     ${tls.length?`<select id="empTeam"><option value="">All teams</option>${tls.map(t=>`<option value="${t.id}" ${UI.empTeam===t.id?"selected":""}>${esc(t.name)}'s team</option>`).join("")}</select>`:""}
     <select id="empStatus">${["Active","On notice","Exited","All"].map(s=>`<option ${UI.empStatus===s?"selected":""}>${s}</option>`).join("")}</select>
-    ${canWrite?`<button class="btn primary" data-act="new-emp">Add employee</button>`:""}`;
+    <button class="btn" data-act="emp-pdf" title="Download this list as a printable PDF">Download PDF</button>${canWrite?`<button class="btn primary" data-act="new-emp">Add employee</button>`:""}`;
   const rows = list.map(e => { const st=e.status||"Active"; const s=S.sal[e.id]; const g=s?monthlyPay(s):null;
     const tl = S.emps[e.reportsTo];
     const ph = e.companyPhone || e.phone || "", tel = ph.replace(/[^0-9+]/g,""), bd = e.dob && e.dob.length===10 ? parse(e.dob).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : "";
@@ -5421,6 +5421,18 @@ async function tablePdf({title, sub, head, rows, total, align, widths, filename,
   done();
 }
 const rs = n => "Rs " + Math.round(+n||0).toLocaleString("en-IN");
+function empFiltered(){ const q = (UI.empQ||"").toLowerCase(); return empList().filter(e => (!UI.empDept || e.dept===UI.empDept) && (!UI.empTeam || e.reportsTo===UI.empTeam || e.id===UI.empTeam) && (UI.empStatus==="All" || (e.status||"Active")===UI.empStatus) && (!q || [e.name,e.code,e.designation,e.phone,e.companyPhone].join(" ").toLowerCase().includes(q))).sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)); }
+async function exportEmpPdf(btn){
+  const list = empFiltered(); const money = isAdmin;
+  const dob = d => d && d.length===10 ? fmtD(d) : "";
+  const rows = list.map(e => { const tl = S.emps[e.reportsTo]; const s = S.sal[e.id]; const g = s ? monthlyPay(s) : null;
+    return [e.code||"", e.name||"", e.dept||"", e.designation||"", isTL(e) ? "Team leader" : (tl ? tl.name : "-"), repName(e)||"-", e.location||"", e.joined ? fmtD(e.joined) : "", e.companyPhone || e.phone || "", dob(e.dob), ...(money ? [g!=null ? rs(g) : "-"] : []), e.status||"Active"]; });
+  const f = [UI.empDept, UI.empTeam ? "Team of " + (S.emps[UI.empTeam]?.name||"") : "", UI.empStatus && UI.empStatus!=="All" ? UI.empStatus : "All statuses", UI.empQ ? `"${UI.empQ}"` : ""].filter(Boolean).join(" · ");
+  await tablePdf({title:"EMPLOYEES", sub:`${list.length} employee${list.length===1?"":"s"} · ${f} · as on ${fmtD(today)}`, btn,
+    head:["Emp ID","Name","Role","Designation","Team leader","Reporting to","Location","Joined","Phone","Born", ...(money ? ["Pay / month"] : []), "Status"],
+    widths:[14,36,27,33,23,23,18,22,22,22, ...(money ? [21] : []), 15], align:["l","l","l","l","l","l","l","l","l","l", ...(money ? ["r"] : []), "l"],
+    rows, filename:`srigandha-employees-${today}.pdf`});
+}
 async function exportPayPdf(btn){
   const ym = UI.payMonth, list = payList(ym); const fin = runFinal(ym);
   const rows = list.map(({e,p}) => [e.code||"", e.name, e.dept||"", `${p.paid} / ${p.working}`, String(p.lop||0), p.gross ? rs(p.gross) : "Not set", p.lopAmt ? "- " + rs(p.lopAmt) : "-", rs(p.net)]);
@@ -5893,6 +5905,7 @@ document.addEventListener("click", async ev => {
   else if(a==="reg-prev"||a==="reg-next"){ const s=stepDay(UI.regDate, a==="reg-prev"?-1:1); UI.regDate = s>today ? today : s; render(); }
   else if(a==="reg-today"){ UI.regDate=today; render(); }
   else if(a==="export") exportPayPdf(t);
+  else if(a==="emp-pdf") exportEmpPdf(t);
   else if(a==="u-new") userNewDrawer(t.dataset.kind);
   else if(a==="u-save") saveNewUser(t);
   else if(a==="u-bulk") bulkLogins(t);
@@ -6560,7 +6573,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261127075528";
+window.APP_VERSION = "20261128103033";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
