@@ -3071,6 +3071,7 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
 .ci-table td .acts .btn.ghost{border:1px solid var(--line,rgba(0,0,0,.12))!important}
 .ci-table td:has(> .acts){width:1%;white-space:nowrap}
 .req-perm .acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.perm-del{color:var(--bad,#c0392b)!important}
+.pdf-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.pdf-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;background:var(--soft,rgba(0,113,227,.06))}.pdf-opt input{width:18px;height:18px;margin:0;accent-color:#0071e3}.pdf-quick{display:flex;gap:6px;margin-bottom:10px}@media(max-width:420px){.pdf-opts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -5439,15 +5440,35 @@ async function tablePdf({title, sub, head, rows, total, align, widths, filename,
 }
 const rs = n => "Rs " + Math.round(+n||0).toLocaleString("en-IN");
 function empFiltered(){ const q = (UI.empQ||"").toLowerCase(); return empList().filter(e => (!UI.empDept || e.dept===UI.empDept) && (!UI.empTeam || e.reportsTo===UI.empTeam || e.id===UI.empTeam) && (UI.empStatus==="All" || (e.status||"Active")===UI.empStatus) && (!q || [e.name,e.code,e.designation,e.phone,e.companyPhone].join(" ").toLowerCase().includes(q))).sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)); }
+// Employees PDF: the person picks which columns go into the print
+const EMP_PDF_FIELDS = [
+  ["code","Employee ID",16,e=>e.code||""], ["name","Name",42,e=>e.name||""], ["designation","Designation",38,e=>e.designation||""],
+  ["dept","Department",32,e=>e.dept||""], ["team","Team leader",30,e=>isTL(e) ? "Team leader" : (S.emps[e.reportsTo]?.name||"")],
+  ["reporting","Reporting authority",30,e=>repName(e)||""], ["location","Location",24,e=>e.location||""],
+  ["joined","Joining date",22,e=>e.joined ? fmtD(e.joined) : ""], ["dob","Date of birth",22,e=>e.dob && e.dob.length===10 ? fmtD(e.dob) : ""],
+  ["phone","Phone",24,e=>e.companyPhone || e.phone || ""], ["email","Email",42,e=>e.email||""], ["status","Status",16,e=>e.status||"Active"],
+  ["pay","Monthly pay",22,e=>{ const s = S.sal[e.id]; return s && monthlyPay(s) ? rs(monthlyPay(s)) : ""; }, "money"]];
+const EMP_PDF_DEFAULT = ["name","designation","dept","joined","dob"];
+function empPdfPicked(){ let v; try{ v = JSON.parse(localStorage.getItem("empPdfFields")||"null"); }catch(_){} return Array.isArray(v) && v.length ? v : EMP_PDF_DEFAULT; }
+function empPdfModal(){
+  const picked = new Set(empPdfPicked()), n = empFiltered().length;
+  const opts = EMP_PDF_FIELDS.filter(f => f[4]!=="money" || isAdmin).map(([k,l]) => `<label class="pdf-opt"><input type="checkbox" value="${k}" ${picked.has(k)?"checked":""}><span>${l}</span></label>`).join("");
+  $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><div class="modal sm pdf-modal" role="dialog" aria-modal="true" aria-labelledby="pdfT"><header><div><h3 id="pdfT" style="margin:0">Download employees PDF</h3><small class="note">${n} employee${n===1?"":"s"} · choose what to include</small></div><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+    <div class="body"><div class="pdf-quick"><button type="button" class="btn small ghost" data-act="pdf-all">Select all</button><button type="button" class="btn small ghost" data-act="pdf-basic">Basic only</button></div><div class="pdf-opts" id="pdfOpts">${opts}</div><p class="note" id="pdfMsg" style="margin:10px 0 0">A serial number is always added. Your choice is remembered for next time.</p></div>
+    <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="emp-pdf-go">Download PDF</button></footer></div>`;
+}
 async function exportEmpPdf(btn){
+  const keys = [...document.querySelectorAll("#pdfOpts input:checked")].map(x => x.value);
+  if(!keys.length){ $("#pdfMsg").textContent = "Tick at least one field."; return; }
+  try{ localStorage.setItem("empPdfFields", JSON.stringify(keys)); }catch(_){}
+  const cols = EMP_PDF_FIELDS.filter(f => keys.includes(f[0]) && (f[4]!=="money" || isAdmin));
   const list = empFiltered();
-  const dob = d => d && d.length===10 ? fmtD(d) : "";
-  const rows = list.map((e, i) => [String(i+1), e.name||"", e.designation||"", e.dept||"", e.joined ? fmtD(e.joined) : "", dob(e.dob)]);
+  const rows = list.map((e, i) => [String(i+1), ...cols.map(f => f[3](e) || "-")]);
   const f = [UI.empDept, UI.empTeam ? "Team of " + (S.emps[UI.empTeam]?.name||"") : "", UI.empStatus && UI.empStatus!=="All" ? UI.empStatus : "All statuses", UI.empQ ? `"${UI.empQ}"` : ""].filter(Boolean).join(" · ");
   await tablePdf({title:"EMPLOYEES", sub:`${list.length} employee${list.length===1?"":"s"} · ${f} · as on ${fmtD(today)}`, btn,
-    head:["No.","Name","Designation","Department","Joining date","Date of birth"],
-    widths:[10,60,60,50,30,30], align:["r","l","l","l","l","l"],
+    head:["No.", ...cols.map(c => c[1])], widths:[9, ...cols.map(c => c[2])], align:["r", ...cols.map(c => c[4]==="money" ? "r" : "l")],
     rows, filename:`srigandha-employees-${today}.pdf`});
+  if(document.querySelector(".pdf-modal")) closeDrawer();
 }
 async function exportPayPdf(btn){
   const ym = UI.payMonth, list = payList(ym); const fin = runFinal(ym);
@@ -5921,7 +5942,10 @@ document.addEventListener("click", async ev => {
   else if(a==="reg-prev"||a==="reg-next"){ const s=stepDay(UI.regDate, a==="reg-prev"?-1:1); UI.regDate = s>today ? today : s; render(); }
   else if(a==="reg-today"){ UI.regDate=today; render(); }
   else if(a==="export") exportPayPdf(t);
-  else if(a==="emp-pdf") exportEmpPdf(t);
+  else if(a==="emp-pdf") empPdfModal();
+  else if(a==="emp-pdf-go") exportEmpPdf(t);
+  else if(a==="pdf-all") document.querySelectorAll("#pdfOpts input").forEach(x => x.checked = true);
+  else if(a==="pdf-basic") document.querySelectorAll("#pdfOpts input").forEach(x => x.checked = EMP_PDF_DEFAULT.includes(x.value));
   else if(a==="u-new") userNewDrawer(t.dataset.kind);
   else if(a==="u-save") saveNewUser(t);
   else if(a==="u-bulk") bulkLogins(t);
@@ -6589,7 +6613,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261128103731";
+window.APP_VERSION = "20261128104014";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
