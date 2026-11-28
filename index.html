@@ -5406,15 +5406,27 @@ function slipDrawer(id){
 }
 
 // ---------- payroll / incentive report as a PDF (A4 landscape table) ----------
-async function tablePdf({title, sub, head, rows, total, align, widths, filename, btn}){
+async function tablePdf({title, sub, head, rows, total, align, widths, filename, btn, auto, nowrap}){
   if(!downloads){ toast("Downloads aren't available in this view."); return; }
   const lbl = btn ? btn.textContent : ""; if(btn){ btn.disabled = true; btn.textContent = "Preparing…"; }
   const done = () => { if(btn){ btn.disabled = false; btn.textContent = lbl; } };
   let jsPDF; try{ jsPDF = await loadJsPDF(); }catch(_){ done(); toast("Couldn't load the PDF maker. Check the connection and try again."); return; }
   const doc = new jsPDF({unit:"mm", format:"a4", orientation:"landscape"}); const W = 297, H = 210, M = 12;
   const blue = [0,113,227], ink = [29,29,31], mute = [110,110,115], line = [222,226,232], soft = [240,245,253];
-  const tw = widths.reduce((a,b)=>a+b,0), k = (W - 2*M) / tw, cw = widths.map(w => w*k);
   const fit = (t, w) => { t = String(t ?? ""); if(doc.getTextWidth(t) <= w) return t; while(t.length > 1 && doc.getTextWidth(t + "…") > w) t = t.slice(0, -1); return t + "…"; };
+  let cw; const avail = W - 2*M;
+  if(auto){   // size each column to its content: short values (IDs, dates, phones) never wrap, text columns share the rest
+    const NW = new Set(nowrap || []), pad = 3.4; doc.setFontSize(8.5);
+    const all = [head, ...rows, ...(total ? [total] : [])];
+    const tw2 = s => { doc.setFont("helvetica","normal"); return doc.getTextWidth(String(s ?? "")); };
+    const hw = (s, f) => { doc.setFont("helvetica","bold"); const ws = String(s).split(" ").map(w => doc.getTextWidth(w)); return f ? doc.getTextWidth(String(s)) : Math.max(...ws); };
+    const nat = head.map((h, i) => Math.max(hw(h, false) + pad, ...all.slice(1).map(r => tw2(r[i]) + pad)));
+    const min = head.map((h, i) => NW.has(i) ? nat[i] : Math.max(hw(h, false) + pad, Math.min(nat[i], 22), ...all.slice(1).map(r => Math.max(0, ...String(r[i] ?? "").split(/\s+/).map(w => tw2(w))) + pad)));
+    const sNat = nat.reduce((a,b)=>a+b,0), sMin = min.reduce((a,b)=>a+b,0);
+    if(sNat <= avail) cw = nat.map(w => w * avail / sNat);
+    else if(sMin >= avail) cw = min.map(w => w * avail / sMin);
+    else { const extra = avail - sMin, give = nat.map((w,i) => w - min[i]), sg = give.reduce((a,b)=>a+b,0) || 1; cw = min.map((w,i) => w + extra*give[i]/sg); }
+  } else { const tw = widths.reduce((a,b)=>a+b,0), k = avail / tw; cw = widths.map(w => w*k); }
   const logo = document.querySelector(".logo-full")?.src || document.querySelector(".logo-mark")?.src;
   let page = 0, y = 0;
   const header = () => { page++; y = M;
@@ -5423,14 +5435,21 @@ async function tablePdf({title, sub, head, rows, total, align, widths, filename,
     doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.setTextColor(...blue); doc.text(title, W-M, y+6, {align:"right"});
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...mute); doc.text(sub, W-M, y+11.5, {align:"right"});
     y += Math.max(lh, 13) + 5;
-    doc.setFillColor(...soft); doc.rect(M, y, W-2*M, 8, "F");
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(...ink);
-    let x = M; head.forEach((h, i) => { const r = align[i] === "r"; doc.text(fit(h, cw[i]-3), r ? x+cw[i]-1.5 : x+1.5, y+5.4, {align: r ? "right" : "left"}); x += cw[i]; });
-    y += 8; };
-  const row = (cells, bold) => { if(y > H - M - 12){ footer(); doc.addPage(); header(); }
+    const hl = head.map((h, i) => { const L = doc.splitTextToSize(String(h), cw[i]-3); return L.length > 2 ? [L[0], fit(L.slice(1).join(" "), cw[i]-3)] : L; });
+    const hh = 8 + (Math.max(...hl.map(l => l.length)) - 1) * 3.6;
+    doc.setFillColor(...soft); doc.rect(M, y, W-2*M, hh, "F");
+    let x = M; hl.forEach((l, i) => { const r = align[i] === "r"; l.forEach((s, j) => doc.text(s, r ? x+cw[i]-1.5 : x+1.5, y+5.4+j*3.6, {align: r ? "right" : "left"})); x += cw[i]; });
+    y += hh; };
+  const row = (cells, bold) => {
     doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(8.5); doc.setTextColor(...ink);
-    let x = M; cells.forEach((c, i) => { const r = align[i] === "r"; doc.text(fit(c, cw[i]-3), r ? x+cw[i]-1.5 : x+1.5, y+5, {align: r ? "right" : "left"}); x += cw[i]; });
-    y += 7; doc.setDrawColor(...line); doc.setLineWidth(.2); doc.line(M, y, W-M, y); };
+    // long text wraps onto extra lines (up to 4) instead of being cut off; numbers stay on one line
+    const lines = cells.map((c, i) => { const s = String(c ?? ""); if(align[i] === "r") return [fit(s, cw[i]-3)];
+      const L = doc.splitTextToSize(s, cw[i]-3); return L.length > 4 ? [...L.slice(0, 3), fit(L.slice(3).join(" "), cw[i]-3)] : L; });
+    const n = Math.max(1, ...lines.map(l => l.length)), h = 7 + (n-1)*3.6;
+    if(y + h > H - M - 5){ footer(); doc.addPage(); header(); doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(8.5); doc.setTextColor(...ink); }
+    let x = M; lines.forEach((l, i) => { const r = align[i] === "r"; l.forEach((s, j) => doc.text(s, r ? x+cw[i]-1.5 : x+1.5, y+5+j*3.6, {align: r ? "right" : "left"})); x += cw[i]; });
+    y += h; doc.setDrawColor(...line); doc.setLineWidth(.2); doc.line(M, y, W-M, y); };
   const footer = () => { doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...mute);
     doc.text(`Srigandha Properties · Generated ${fmtD(today)}`, M, H-6); doc.text(`Page ${page}`, W-M, H-6, {align:"right"}); };
   header(); rows.forEach(r => row(r)); if(total){ if(y > H - M - 12){ footer(); doc.addPage(); header(); } doc.setFillColor(...soft); doc.rect(M, y, W-2*M, 7, "F"); row(total, true); }
@@ -5467,7 +5486,7 @@ async function exportEmpPdf(btn){
   const f = [UI.empDept, UI.empTeam ? "Team of " + (S.emps[UI.empTeam]?.name||"") : "", UI.empStatus && UI.empStatus!=="All" ? UI.empStatus : "All statuses", UI.empQ ? `"${UI.empQ}"` : ""].filter(Boolean).join(" · ");
   await tablePdf({title:"EMPLOYEES", sub:`${list.length} employee${list.length===1?"":"s"} · ${f} · as on ${fmtD(today)}`, btn,
     head:["No.", ...cols.map(c => c[1])], widths:[9, ...cols.map(c => c[2])], align:["r", ...cols.map(c => c[4]==="money" ? "r" : "l")],
-    rows, filename:`srigandha-employees-${today}.pdf`});
+    rows, filename:`srigandha-employees-${today}.pdf`, auto:true, nowrap:[0, ...cols.map((c, i) => ["code","joined","dob","phone","status","pay"].includes(c[0]) ? i+1 : -1).filter(i => i > 0)]});
   if(document.querySelector(".pdf-modal")) closeDrawer();
 }
 async function exportPayPdf(btn){
@@ -6613,7 +6632,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261128104014";
+window.APP_VERSION = "20261128104948";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
