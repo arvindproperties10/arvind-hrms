@@ -3148,7 +3148,7 @@ let isAdmin = false, canWrite = false, connected = false, loaded = {emp:false}, 
 const SECTIONS = [["dashboard","Overview"],["employees","Employees"],["attendance","Attendance"],["leave","Leave"],["payroll","Payroll"]];   // Incentives is administrator-only, so it is not offered to HR logins
 const LEVELS = [["none","No access"],["view","View only"],["edit","Can edit"]];
 const SELF_VIEWS = ["checkin","myatt","myleave","myslips","myinc"];
-let isOwnerV = false, authReady = false, myName = "", ME = null, USERS = {};
+let isOwnerV = false, authReady = false, myName = "", ME = null, USERS = {}, USERS_LOADED = false;
 const isStaffU = () => !!ME && ME.active!==false && (ME.role==="owner" || ME.role==="staff");
 const myEmp = () => (ME && ME.active!==false && ME.empId && S.emps[ME.empId]?.status!=="Exited") ? ME.empId : "";
 function perm(v){
@@ -3310,7 +3310,7 @@ function leaveSplit(id, from, to){
   const paid = Math.max(0, Math.min(days.length, Math.floor(avail)));
   return {days:days.length, paid, unpaid:days.length - paid, avail:Math.max(0,avail)};
 }
-function nextCode(){ let max=0; for(const e of Object.values(S.emps)){ const n=parseInt(String(e.code||"").replace(/\D/g,""),10); if(n>max) max=n; } return "AP" + String(max+1).padStart(3,"0"); }
+function nextCode(){ let max=0; for(const e of Object.values(S.emps)){ const n=parseInt(String(e.code||"").replace(/\D/g,""),10); if(n>max) max=n; } const dash = Object.values(S.emps).some(e => /^[a-z]+-\d/i.test(e.code||"")); return "SP" + (dash ? "-" : "") + String(max+1).padStart(3,"0"); }
 const repName = e => e.reportingTo==="ceo" ? "CEO" : (S.emps[e.reportingTo]?.name || "");
 const isAuthority = e => isTL(e) || /manager|head|director|\bceo\b|\bmd\b|\bgm\b|founder|proprietor|partner/i.test(e.designation||"");
 const isTL = e => e.dept==="Team Leader" || /team lead/i.test(e.designation||"");
@@ -3398,7 +3398,7 @@ const quiet = e => console.warn(e);
 function resetData(){
   for(const k of Object.keys(S)) S[k] = {};
   for(const k of Object.keys(HOL)) delete HOL[k];
-  USERS = {}; APP = {}; DIR_LOADED = false; CI_LOADED.clear(); CI_FROM = ""; loaded.emp = false; LEDGER = {}; OFF_CI.clear();
+  USERS = {}; USERS_LOADED = false; APP = {}; DIR_LOADED = false; CI_LOADED.clear(); CI_FROM = ""; loaded.emp = false; LEDGER = {}; OFF_CI.clear();
 }
 const intoMap = (target, s, key = d => d.id) => { s.docs.forEach(d => target[key(d)] = d.data()); };
 const TEST_IDS = new Set();
@@ -3412,7 +3412,7 @@ function subscribe(){
   sub(db.doc("config/app").onSnapshot(d => { APP = d.exists ? d.data() : {}; render(); }, quiet));
   const me = ME.empId || "";
   if(isStaffU()){
-    sub(db.collection("employees").onSnapshot(s => { S.emps={}; TEST_IDS.clear(); s.docs.forEach(d=>{ const x=d.data(); if(x.test) TEST_IDS.add(d.id); if(x.test && !isOwnerV) return; if(x.dept) x.dept=normDept(x.dept); S.emps[d.id]=x; }); loaded.emp=true; hideTest(); queueDirSync(); render(); }, quiet));
+    sub(db.collection("employees").onSnapshot(s => { S.emps={}; TEST_IDS.clear(); s.docs.forEach(d=>{ const x=d.data(); if(x.test) TEST_IDS.add(d.id); if(x.test && !isOwnerV) return; if(x.dept) x.dept=normDept(x.dept); S.emps[d.id]=x; }); loaded.emp=true; hideTest(); queueDirSync(); queueCodeMove(); render(); }, quiet));
     sub(db.collection("attendance").onSnapshot(s => { S.att={}; intoMap(S.att, s); render(); }, quiet));
     sub(db.collection("leaves").onSnapshot(s => { S.leaves={}; intoMap(S.leaves, s); hideTest(); render(); }, quiet));
     sub(db.collection("perms").where("date", ">=", shiftYm(today.slice(0,7), -2) + "-01").onSnapshot(s => { S.perms={}; intoMap(S.perms, s); hideTest(); render(); }, quiet));
@@ -3429,7 +3429,7 @@ function subscribe(){
       sub(db.doc("data/hr/config/incentive").onSnapshot(d => { S.incCfg = d.exists ? d.data() : {}; render(); }, quiet));
     }
     sub(db.collection("directory").onSnapshot(s => { S.dir = {}; intoMap(S.dir, s); DIR_LOADED = true; queueDirSync(); render(); }, quiet));
-    if(isOwnerV) sub(db.collection("users").onSnapshot(s => { USERS = {}; s.docs.forEach(d => USERS[d.id] = {...d.data(), uid:d.id}); render(); }, quiet));
+    if(isOwnerV) sub(db.collection("users").onSnapshot(s => { USERS = {}; s.docs.forEach(d => USERS[d.id] = {...d.data(), uid:d.id}); USERS_LOADED = true; queueCodeMove(); render(); }, quiet));
     if(canEditView("attendance")) setTimeout(cleanupSelfies, 4000);
   } else if(me){
     sub(db.doc("employees/"+me).onSnapshot(d => { S.emps = {}; if(d.exists){ const x = d.data(); if(x.dept) x.dept = normDept(x.dept); S.emps[me] = x; } loaded.emp = true; render(); }, quiet));
@@ -3454,6 +3454,23 @@ function mirrorMarks(date, marks){
 // ---- staff directory: the basic, non-private details every employee can see ----
 let DIR_LOADED = false, dirTimer = 0;
 function dirEntry(id, e){ const tl = S.emps[e.reportsTo]; return {name:e.name||"", code:e.code||"", designation:e.designation||"", dept:e.dept||"", team:tl?.name||"", location:e.location||"", companyPhone:e.companyPhone||"", bday:(e.dob||"").slice(5), phone:e.companyPhone||e.phone||"", dob:e.dob||""}; }
+// One-time move of Employee IDs from AP… to SP… (Srigandha Properties). Runs for the owner only; the old AP login IDs keep working too.
+let codeTimer = 0, codeMoving = false;
+function queueCodeMove(){ clearTimeout(codeTimer); codeTimer = setTimeout(moveCodesToSP, 2000); }
+async function moveCodesToSP(){
+  if(!db || !isOwnerV || !loaded.emp || !USERS_LOADED || codeMoving) return;
+  const swap = s => String(s).replace(/^ap/i, m => m[0]==="a" ? "sp" : "SP");
+  const ops = []; let n = 0;
+  for(const [id, e] of Object.entries(S.emps)) if(/^ap/i.test(e.code||"")){ ops.push({op:"update", path:"employees/"+id, data:{code:swap(e.code)}}); n++; }
+  for(const u of Object.values(USERS)) if(u.role==="employee" && /^ap/i.test(u.loginId||"") && u.email){
+    const nk = swap(loginKey(u.loginId));
+    ops.push({op:"set", path:"logins/"+nk, data:{email:u.email, uid:u.uid}}, {op:"update", path:"users/"+u.uid, data:{loginId:nk, altLogin:loginKey(u.loginId)}});
+  }
+  if(!ops.length) return;
+  codeMoving = true;
+  try{ await db.batch(ops); if(n) toast(`Employee IDs changed from AP to SP (${n})`); }catch(e){ console.warn("ID change", e); }
+  finally{ codeMoving = false; }
+}
 function queueDirSync(){ clearTimeout(dirTimer); dirTimer = setTimeout(syncDirectory, 1500); }
 async function syncDirectory(){
   if(!db || !loaded.emp || !DIR_LOADED || !canEditView("employees")) return;
@@ -3717,7 +3734,7 @@ function showGate(){
   else if(mode==="booterr") g.innerHTML = gateShell(`<h1>Can't connect</h1><p class="note" style="text-align:center">${esc(BOOTERR)}</p><button class="btn primary big" type="button" onclick="location.reload()">Try again</button>`);
   else if(mode==="login") g.innerHTML = `<form class="gatecard" id="gateForm" autocomplete="on">${gateShell("").replace(/^<div class="gatecard">|<\/div>$/g,"")}
     <h1>Sign in</h1><p class="note" style="margin:-6px 0 6px;text-align:center">People &amp; Payroll</p>
-    <div class="field"><label for="g_uid">Employee ID or email</label><input id="g_uid" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. AP005" required></div>
+    <div class="field"><label for="g_uid">Employee ID or email</label><input id="g_uid" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. SP005" required></div>
     <div class="field"><label for="g_pw">Password</label><input id="g_pw" type="password" autocomplete="current-password" required></div>
     <p class="gateerr" id="gateErr" role="alert">${esc(gateErr)}</p>
     <button class="btn primary big" type="submit" id="g_go">Sign in</button>
@@ -3847,7 +3864,7 @@ function accessView(){
       <div class="erows">${shown.map(empRow).join("") || `<p class="empty">No one matches.</p>`}</div>
       ${emps.length ? `<button class="btn ghost uc-toggle" data-act="u-joinpw-open">Reset passwords to joining dates</button>` : ""}
     </div>
-    <p class="hint">New logins get a temporary password and choose their own at first sign-in. Employees sign in with their Employee ID, e.g. ${esc((empList()[0]?.code)||"AP001")}.</p>` +
+    <p class="hint">New logins get a temporary password and choose their own at first sign-in. Employees sign in with their Employee ID, e.g. ${esc((empList()[0]?.code)||"SP001")}.</p>` +
     `<h2 class="sect-h">Data</h2>
     <div class="panel tools-panel" id="clearPanel">
       <div class="tp-row"><div><b>Download backup</b><small>Every record in one file. Do this monthly.</small></div><button class="btn small" data-act="bk-download">Download</button></div>
@@ -3944,7 +3961,7 @@ async function userAction(btn){
   if(act==="staff"){ try{ await db.doc("users/"+uid).update({role:"staff", title:S.emps[u.empId]?.designation||"", perms:{dashboard:"view"}}); toast(`${u.name} is now a staff login. Set their access above.`);  closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="toggle"){ try{ await db.doc("users/"+uid).update({active: u.active===false}); toast(u.active===false ? "Login switched on" : "Login switched off"); closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="del"){ if(uDelArmed!==uid){ uDelArmed = uid; btn.textContent = "Click again to delete"; setTimeout(()=>{ uDelArmed=""; render(); }, 4000); return; }
-    uDelArmed = ""; try{ const ops = [{op:"delete", path:"users/"+uid}]; if(u.loginId) ops.push({op:"delete", path:"logins/"+u.loginId}); await db.batch(ops); toast("Login deleted"); closeDrawer(); }catch(e){ fail(e); } }
+    uDelArmed = ""; try{ const ops = [{op:"delete", path:"users/"+uid}]; if(u.loginId) ops.push({op:"delete", path:"logins/"+u.loginId}); if(u.altLogin) ops.push({op:"delete", path:"logins/"+u.altLogin}); await db.batch(ops); toast("Login deleted"); closeDrawer(); }catch(e){ fail(e); } }
 }
 function resetPwDrawer(uid){
   const u = USERS[uid];
@@ -3957,7 +3974,7 @@ function resetPwDrawer(uid){
 async function resetLogin(u, pw){
   const {uid:nu, email} = await window.FB.createLogin(`${u.loginId}.${Date.now().toString(36)}`, pw);
   const prof = {...u, uid:nu, email, mustChange:true, resetAt:new Date().toISOString(), consentAt:u.consentAt||null};
-  await db.batch([{op:"set", path:"users/"+nu, data:prof}, {op:"set", path:"logins/"+u.loginId, data:{email, uid:nu}}, {op:"delete", path:"users/"+u.uid}]);
+  await db.batch([{op:"set", path:"users/"+nu, data:prof}, {op:"set", path:"logins/"+u.loginId, data:{email, uid:nu}}, ...(u.altLogin ? [{op:"set", path:"logins/"+u.altLogin, data:{email, uid:nu}}] : []), {op:"delete", path:"users/"+u.uid}]);
 }
 async function doResetPw(btn){
   const uid = $("#uReset").dataset.uid, u = USERS[uid]; const pw = $("#ur_pw").value.trim(); const msg = t => { $("#uMsg").innerHTML = `<div class="confirm">${esc(t)}</div>`; };
@@ -5323,7 +5340,7 @@ async function saveEmp(){
   const name=v("name"), code=v("code").toUpperCase();
   const msg = t => $("#empMsg").innerHTML = `<div class="confirm">${esc(t)}</div>`;
   if(!name) return msg("Enter the employee's full name.");
-  if(!/^[A-Z0-9-]{2,20}$/.test(code)) return msg("Employee ID can use letters and digits, like AP012.");
+  if(!/^[A-Z0-9-]{2,20}$/.test(code)) return msg("Employee ID can use letters and digits, like SP012.");
   let id = id0 || code.toLowerCase();
   if(Object.entries(S.emps).some(([k,o]) => k!==id0 && (o.code||"").toUpperCase()===code)) return msg(`${code} is already in use. Pick another employee ID.`);
   if(!id0 && S.emps[id]) id = "emp-" + Date.now().toString(36);
@@ -6573,7 +6590,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261128103033";
+window.APP_VERSION = "20261128103513";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }

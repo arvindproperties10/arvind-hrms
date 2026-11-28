@@ -122,7 +122,7 @@ async function login(id, password) {
   const key = id.trim().toLowerCase();
   let email = loginEmail(key);
   if (!key.includes("@")) {
-    for (const k of [key, key.replace(/-/g, "")]) {
+    for (const k of [...new Set([key, key.replace(/-/g, ""), key.replace(/^([a-z]+)(\d)/, "$1-$2")])]) {
       try { const s = await getDoc(doc(fs, "logins", k)); if (s.exists() && s.data().email) { email = s.data().email; break; } } catch (_) {}
     }
   }
