@@ -5459,10 +5459,14 @@ async function tablePdf({title, sub, head, rows, total, align, widths, filename,
 }
 const rs = n => "Rs " + Math.round(+n||0).toLocaleString("en-IN");
 function empFiltered(){ const q = (UI.empQ||"").toLowerCase(); return empList().filter(e => (!UI.empDept || e.dept===UI.empDept) && (!UI.empTeam || e.reportsTo===UI.empTeam || e.id===UI.empTeam) && (UI.empStatus==="All" || (e.status||"Active")===UI.empStatus) && (!q || [e.name,e.code,e.designation,e.phone,e.companyPhone].join(" ").toLowerCase().includes(q))).sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)); }
+// Department = the team someone belongs to; Designation = their job title (the graded role where there is one)
+const DEPT_OF_ROLE = {"Reception":"Front Office","Housekeeping":"Housekeeping","Administration":"Administration","Accounts":"Accounts"};
+function empDeptName(e){ const r = normDept(e.dept||""); return isTele(r) ? "Tele-Calling" : isSalesR(r) ? "Sales" : (DEPT_OF_ROLE[r] || r || ""); }
+function empDesig(e){ const r = normDept(e.dept||""); return (isTele(r) || r==="Senior Sales Executive" || r==="Team Leader") ? r : (e.designation || r || ""); }
 // Employees PDF: the person picks which columns go into the print
 const EMP_PDF_FIELDS = [
-  ["code","Employee ID",16,e=>e.code||""], ["name","Name",42,e=>e.name||""], ["designation","Designation",38,e=>e.designation||""],
-  ["dept","Department",32,e=>e.dept||""], ["team","Team leader",30,e=>isTL(e) ? "Team leader" : (S.emps[e.reportsTo]?.name||"")],
+  ["code","Employee ID",16,e=>e.code||""], ["name","Name",42,e=>e.name||""], ["designation","Designation",38,e=>empDesig(e)],
+  ["dept","Department",32,e=>empDeptName(e)], ["team","Team leader",30,e=>isTL(e) ? "Team leader" : (S.emps[e.reportsTo]?.name||"")],
   ["reporting","Reporting authority",30,e=>repName(e)||""], ["location","Location",24,e=>e.location||""],
   ["joined","Joining date",22,e=>e.joined ? fmtD(e.joined) : ""], ["dob","Date of birth",22,e=>e.dob && e.dob.length===10 ? fmtD(e.dob) : ""],
   ["phone","Phone",24,e=>e.companyPhone || e.phone || ""], ["email","Email",42,e=>e.email||""], ["status","Status",16,e=>e.status||"Active"],
@@ -6632,7 +6636,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261128104948";
+window.APP_VERSION = "20261128105356";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
