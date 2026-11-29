@@ -2851,12 +2851,12 @@ html.lg body.dark .tablewrap,html.lg body.dark .panel:not(.panel .panel){outline
 
 /* Employees: phone and birthday (replaces the Team directory for administrators) */
 table.t-emp .ec-tel{display:block;color:var(--accent);text-decoration:none;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
-table.t-emp .ec-bd{display:block;font-size:12px;opacity:.75;white-space:nowrap;margin-top:2px}
+table.t-emp .ec-bd,table.t-emp .ec-bg{display:block;font-size:12px;opacity:.75;white-space:nowrap;margin-top:2px}
 table.t-emp .emp-contact{display:none}
 @media (max-width:760px){
   table.t-emp .emp-contact{display:flex;flex-wrap:wrap;gap:2px 10px;padding:4px 0 0 46px}
   table.t-emp .emp-contact .ec-tel{font-size:12.5px;padding:4px 0}
-  table.t-emp .emp-contact .ec-bd{font-size:12px;padding:4px 0;margin:0}
+  table.t-emp .emp-contact .ec-bd,table.t-emp .emp-contact .ec-bg{font-size:12px;padding:4px 0;margin:0}
 }
 @media (max-width:760px){
   /* phone: the role is already under the name, so the Role column gives way to phone and birthday */
@@ -3072,6 +3072,7 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
 .ci-table td:has(> .acts){width:1%;white-space:nowrap}
 .req-perm .acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.perm-del{color:var(--bad,#c0392b)!important}
 .pdf-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.pdf-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;background:var(--soft,rgba(0,113,227,.06))}.pdf-opt input{width:18px;height:18px;margin:0;accent-color:#0071e3}.pdf-quick{display:flex;gap:6px;margin-bottom:10px}@media(max-width:420px){.pdf-opts{grid-template-columns:1fr}}
+.ec-bg{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -3118,6 +3119,7 @@ const DEPTS = [...TELE_ROLES, ...SALES_ROLES, "Reception","Housekeeping","Admini
 const DEPT_OLD = {"Tele Calling":"Tele-Calling Executive","Tele-Calling":"Tele-Calling Executive","Sales Executives":"Sales","Receptionist":"Reception","HR":"Administration","Tele-Calling Executive Grade 2":G1};
 const isTele = d => TELE_ROLES.includes(d), isSalesR = d => SALES_ROLES.includes(d);
 const normDept = d => DEPT_OLD[d] || d;
+const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const LOCS = ["Head Office","Site Office","Vruksha","Vistara"];
 const PUNCH_LOCS = ["Head Office","Site Office","Site visit","Client meeting","Field work"];
 const NEEDS_PLACE = new Set(["Site visit","Client meeting","Field work"]);
@@ -4919,7 +4921,7 @@ employees(){
   const rows = list.map(e => { const st=e.status||"Active"; const s=S.sal[e.id]; const g=s?monthlyPay(s):null;
     const tl = S.emps[e.reportsTo];
     const ph = e.companyPhone || e.phone || "", tel = ph.replace(/[^0-9+]/g,""), bd = e.dob && e.dob.length===10 ? parse(e.dob).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : "";
-    const contact = `${ph ? `<a class="ec-tel" href="tel:${esc(tel)}" onclick="event.stopPropagation()">📞 ${esc(ph)}</a>` : ""}${bd ? `<span class="ec-bd">🎂 ${bd}</span>` : ""}`;
+    const contact = `${ph ? `<a class="ec-tel" href="tel:${esc(tel)}" onclick="event.stopPropagation()">📞 ${esc(ph)}</a>` : ""}${bd ? `<span class="ec-bd">🎂 ${bd}</span>` : ""}${e.bloodGroup ? `<span class="ec-bg" title="Blood group">🩸 ${esc(e.bloodGroup)}</span>` : ""}`;
     return `<tr class="click" data-emp="${e.id}"><td>${who(e)}${contact ? `<div class="emp-contact">${contact}</div>` : ""}</td><td class="code">${esc(e.code)}</td><td>${esc(e.dept)}</td><td>${isTL(e)?`<span class="pill sample">Leads ${Object.values(S.emps).filter(x=>x.reportsTo===e.id && x.status!=="Exited").length}</span>`:tl?esc(tl.name):`<span class="note">—</span>`}</td><td>${repName(e)?esc(repName(e)):`<span class="note">—</span>`}</td><td>${esc(e.location||"")}</td><td>${fmtD(e.joined)}</td>${isAdmin?`<td class="num">${g!=null?inr(g):"—"}</td>`:""}<td class="ec-col">${contact || `<span class="note">—</span>`}</td><td><span class="pill ${st==="Active"?"ok":st==="On notice"?"warn":"mute"}">${st}</span></td></tr>`; }).join("");
   return head("Employees", `${list.length} shown`, tools) +
    `<div class="tablewrap fill stickyhead"><table class="t-emp"><thead><tr><th>Employee</th><th>Employee ID</th><th>Role</th><th>Team leader</th><th>Reporting authority</th><th>Location</th><th>Joined</th>${isAdmin?`<th class="num">Monthly pay</th>`:""}<th>Contact</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty">No employees match these filters.</td></tr>`}</tbody></table></div>`;
@@ -5317,6 +5319,7 @@ function empDrawer(id){
       ${sel("location","Work location",LOCS)}
       ${fld("joined","Date of joining","date")}
       ${fld("dob","Date of birth","date",e.dob,"")}
+      <div class="field"><label for="f_bloodGroup">Blood group</label><select id="f_bloodGroup" ${ro}><option value="">Not known</option>${BLOOD_GROUPS.map(o=>`<option ${o===e.bloodGroup?"selected":""}>${o}</option>`).join("")}</select></div>
       ${sel("status","Status",["Active","On notice","Exited"],e.status||"Active")}
       ${fld("exitDate","Last working day","date")}
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_waive" ${e.incWaive?"checked":""} ${ro}> <span><b>Waive the 3-month wait for incentives</b><small>${incWaitTxt(e)}</small></span></label>
@@ -5347,7 +5350,7 @@ async function saveEmp(){
   if(!id0 && S.emps[id]) id = "emp-" + Date.now().toString(36);
   const status=v("status"); let exitDate=v("exitDate");
   if(status==="Exited" && !exitDate) exitDate = today;
-  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
+  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), bloodGroup:v("bloodGroup"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
   const btn = document.querySelector('[data-act="save-emp"]'); btn.disabled = true;
   try{
     await db.collection("employees").doc(id).set(doc);
@@ -5468,7 +5471,7 @@ const EMP_PDF_FIELDS = [
   ["code","Employee ID",16,e=>e.code||""], ["name","Name",42,e=>e.name||""], ["designation","Designation",38,e=>empDesig(e)],
   ["dept","Department",32,e=>empDeptName(e)], ["team","Team leader",30,e=>isTL(e) ? "Team leader" : (S.emps[e.reportsTo]?.name||"")],
   ["reporting","Reporting authority",30,e=>repName(e)||""], ["location","Location",24,e=>e.location||""],
-  ["joined","Joining date",22,e=>e.joined ? fmtD(e.joined) : ""], ["dob","Date of birth",22,e=>e.dob && e.dob.length===10 ? fmtD(e.dob) : ""],
+  ["joined","Joining date",22,e=>e.joined ? fmtD(e.joined) : ""], ["dob","Date of birth",22,e=>e.dob && e.dob.length===10 ? fmtD(e.dob) : ""], ["blood","Blood group",16,e=>e.bloodGroup||""],
   ["phone","Phone",24,e=>e.companyPhone || e.phone || ""], ["email","Email",42,e=>e.email||""], ["status","Status",16,e=>e.status||"Active"],
   ["pay","Monthly pay",22,e=>{ const s = S.sal[e.id]; return s && monthlyPay(s) ? rs(monthlyPay(s)) : ""; }, "money"]];
 const EMP_PDF_DEFAULT = ["name","designation","dept","joined","dob"];
@@ -5490,7 +5493,7 @@ async function exportEmpPdf(btn){
   const f = [UI.empDept, UI.empTeam ? "Team of " + (S.emps[UI.empTeam]?.name||"") : "", UI.empStatus && UI.empStatus!=="All" ? UI.empStatus : "All statuses", UI.empQ ? `"${UI.empQ}"` : ""].filter(Boolean).join(" · ");
   await tablePdf({title:"EMPLOYEES", sub:`${list.length} employee${list.length===1?"":"s"} · ${f} · as on ${fmtD(today)}`, btn,
     head:["No.", ...cols.map(c => c[1])], widths:[9, ...cols.map(c => c[2])], align:["r", ...cols.map(c => c[4]==="money" ? "r" : "l")],
-    rows, filename:`srigandha-employees-${today}.pdf`, auto:true, nowrap:[0, ...cols.map((c, i) => ["code","joined","dob","phone","status","pay"].includes(c[0]) ? i+1 : -1).filter(i => i > 0)]});
+    rows, filename:`srigandha-employees-${today}.pdf`, auto:true, nowrap:[0, ...cols.map((c, i) => ["code","joined","dob","blood","phone","status","pay"].includes(c[0]) ? i+1 : -1).filter(i => i > 0)]});
   if(document.querySelector(".pdf-modal")) closeDrawer();
 }
 async function exportPayPdf(btn){
@@ -6636,7 +6639,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261128105356";
+window.APP_VERSION = "20261129113442";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
