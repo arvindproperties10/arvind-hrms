@@ -3150,6 +3150,8 @@ let isAdmin = false, canWrite = false, connected = false, loaded = {emp:false}, 
 // ---- sign-in & per-section access (Firebase logins; the server rules enforce the same limits) ----
 const SECTIONS = [["dashboard","Overview"],["employees","Employees"],["attendance","Attendance"],["leave","Leave"],["payroll","Payroll"]];   // Incentives is administrator-only, so it is not offered to HR logins
 const LEVELS = [["none","No access"],["view","View only"],["edit","Can edit"]];
+// Manager: sees everyone (overview, employees, attendance and check-ins, leave) and approves leave and permissions; no payroll or incentives
+const MANAGER_PERMS = {dashboard:"view", employees:"view", attendance:"view", leave:"view", payroll:"none"};
 const SELF_VIEWS = ["checkin","myatt","myleave","myslips","myinc"];
 let isOwnerV = false, authReady = false, myName = "", ME = null, USERS = {}, USERS_LOADED = false;
 const isStaffU = () => !!ME && ME.active!==false && (ME.role==="owner" || ME.role==="staff");
@@ -3858,7 +3860,7 @@ function accessView(){
   const shown = emps.filter(u => !q || [u.name, u.loginId, S.emps[u.empId]?.designation].join(" ").toLowerCase().includes(q));
   const empRow = u => { const e = S.emps[u.empId] || {}; return `<button class="erow" data-umanage="${u.uid}"><span class="av">${esc(initials(u.name))}</span><span class="er-main"><b>${esc(u.name)}</b><small><span class="code">${loginTxt(u)}</span>${e.designation?` · ${esc(e.designation)}`:""}</small></span><span class="er-side">${state(u)}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg></span></button>`; };
   const pending = emps.filter(u => u.mustChange).length;
-  return head("Users & access", `${staff.length} staff · ${emps.length} employees`, `<button class="btn" data-act="u-new" data-kind="staff">Add staff login</button><button class="btn primary" data-act="u-new" data-kind="employee">Add employee login</button>`) +
+  return head("Users & access", `${staff.length} staff · ${emps.length} employees`, `<button class="btn" data-act="u-new" data-kind="manager">Add manager login</button><button class="btn" data-act="u-new" data-kind="staff">Add staff login</button><button class="btn primary" data-act="u-new" data-kind="employee">Add employee login</button>`) +
     `<div class="sumstrip three"><div><b>${staff.length}</b><span>Staff</span></div><div><b>${emps.length}</b><span>Employees</span></div><div><b>${pending}</b><span>Not signed in yet</span></div></div>` +
     `<h2 class="sect-h">Staff and administrators</h2>` + staff.map(staffCard).join("") +
     `<div class="sect-row"><h2 class="sect-h">Employee logins</h2>${missing.length?`<button class="btn small" data-act="u-bulk">Create ${missing.length} missing</button>`:""}</div>
@@ -3884,12 +3886,12 @@ function manageDrawer(uid){
   const row = (k, val) => `<div class="mg-row"><span>${k}</span><b>${val}</b></div>`;
   openDrawer(`<header><h3>${esc(u.name)}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body">
-    <div class="mg-list">${row("Login", `<span class="code">${esc(u.role==="employee" ? String(u.loginId||"").toUpperCase() : (u.loginId||u.email||""))}</span>`)}${row("Type", u.role==="owner" ? "Administrator" : u.role==="staff" ? "Staff" : "Employee")}${e.designation ? row("Designation", esc(e.designation)) : ""}
+    <div class="mg-list">${row("Login", `<span class="code">${esc(u.role==="employee" ? String(u.loginId||"").toUpperCase() : (u.loginId||u.email||""))}</span>`)}${row("Type", u.role==="owner" ? "Administrator" : u.role==="staff" ? (u.manager ? "Manager" : "Staff") : "Employee")}${e.designation ? row("Designation", esc(e.designation)) : ""}
       ${row("Password", u.mustChange ? "Temporary, not changed yet" : "Set by them")}${row("Check-in notice", u.consentAt ? "Agreed " + fmtD(u.consentAt.slice(0,10)) : "Not yet")}${row("Status", u.active===false ? "Switched off" : "Active")}</div>
     <div class="mg-acts">
       <button class="btn" data-uact="pw" data-uid="${uid}">Reset password</button>
       <button class="btn" data-uact="toggle" data-uid="${uid}">${u.active===false ? "Switch on" : "Switch off"}</button>
-      ${u.role==="employee" ? `<button class="btn" data-uact="staff" data-uid="${uid}">Give HR / staff access</button>` : u.role==="staff" ? `<button class="btn" data-uact="admin" data-uid="${uid}">Make administrator</button>` : `<button class="btn" data-uact="unadmin" data-uid="${uid}">Remove administrator</button>`}
+      ${u.role==="employee" ? `<button class="btn" data-uact="manager" data-uid="${uid}">Make manager</button><button class="btn" data-uact="staff" data-uid="${uid}">Give HR / staff access</button>` : u.role==="staff" ? `<button class="btn" data-uact="admin" data-uid="${uid}">Make administrator</button>` : `<button class="btn" data-uact="unadmin" data-uid="${uid}">Remove administrator</button>`}
       <button class="btn danger" data-uact="del" data-uid="${uid}">Delete login</button>
     </div>
   </div>`);
@@ -3897,15 +3899,17 @@ function manageDrawer(uid){
 function userNewDrawer(kind){
   const withLogin = new Set(Object.values(USERS).map(u => u.empId).filter(Boolean));
   const free = activeEmps().filter(e => !withLogin.has(e.id));
-  openDrawer(`<header><h3>${kind==="employee"?"Add employee login":"Add staff login"}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  const mgr = kind==="manager";
+  openDrawer(`<header><h3>${kind==="employee"?"Add employee login":mgr?"Add manager login":"Add staff login"}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body" id="uNew" data-kind="${kind}">
     ${kind==="employee" ? `<div class="field"><label for="un_emp">Employee</label><select id="un_emp">${free.map(e=>`<option value="${e.id}">${esc(e.name)} · ${esc(e.code||"")}</option>`).join("")}</select>${free.length?"":`<span class="note">Every active employee already has a login.</span>`}</div>
       <p class="note" style="margin:0">They sign in with their Employee ID.</p>`
-    : `<div class="formgrid"><div class="field"><label for="un_name">Name</label><input id="un_name" placeholder="e.g. Akhilesh"></div><div class="field"><label for="un_title">Job title</label><input id="un_title" placeholder="e.g. CEO"></div>
+    : `<div class="formgrid"><div class="field"><label for="un_name">Name</label><input id="un_name" placeholder="e.g. Akhilesh"></div><div class="field"><label for="un_title">Job title</label><input id="un_title" placeholder="e.g. CEO" value="${mgr?"Manager":""}"></div>
       <div class="field"><label for="un_login">Login ID</label><input id="un_login" autocapitalize="none" spellcheck="false" placeholder="e.g. ceo.akhilesh"><span class="note">Letters, numbers, dot, dash or underscore.</span></div>
       <div class="field"><label for="un_emp">Their employee record</label><select id="un_emp"><option value="">Not an employee</option>${free.map(e=>`<option value="${e.id}">${esc(e.name)} · ${esc(e.code||"")}</option>`).join("")}</select><span class="note">Link it if they also check in.</span></div></div>
-      <label class="ceo-flag"><input type="checkbox" id="un_ceo"> <span><b>CEO · approves leave</b><small>Can approve or reject leave requests</small></span></label>
-      <div class="sect">Access</div><div class="permgrid">${SECTIONS.map(([k,l])=>`<div class="field"><label for="unp_${k}">${l}</label><select id="unp_${k}">${LEVELS.map(([v,t])=>`<option value="${v}" ${(k==="dashboard"?"view":"none")===v?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>`}
+      ${mgr ? `<p class="note" style="margin:0 0 6px">Managers see everyone's overview, employee details, attendance, check-ins and leave, and can approve leave and permission requests. They can't see payroll or incentives. You can change any of this below.</p>` : ""}
+      <label class="ceo-flag"><input type="checkbox" id="un_ceo" ${mgr?"checked":""}> <span><b>CEO · approves leave</b><small>Can approve or reject leave requests</small></span></label>
+      <div class="sect">Access</div><div class="permgrid">${SECTIONS.map(([k,l])=>`<div class="field"><label for="unp_${k}">${l}</label><select id="unp_${k}">${LEVELS.map(([v,t])=>`<option value="${v}" ${(mgr ? MANAGER_PERMS[k]||"none" : k==="dashboard"?"view":"none")===v?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>`}
     <div class="field"><label for="un_pw">Temporary password</label><input id="un_pw" type="text" autocomplete="off" value="${tempPw()}"><span class="note">Share this with them privately. They'll replace it at first sign-in.</span></div>
     <div id="uMsg"></div>
   </div>
@@ -3931,7 +3935,7 @@ async function saveNewUser(btn){
   else { const name = $("#un_name").value.trim(); loginId = loginKey($("#un_login").value);
     if(!name) return msg("Enter the person's name."); if(!/^[a-z0-9._-]{3,40}$/.test(loginId)) return msg("Login ID needs 3–40 letters, numbers, dots, dashes or underscores.");
     const perms = {}; SECTIONS.forEach(([k]) => perms[k] = $("#unp_"+k).value);
-    profile = {name, role:"staff", title:$("#un_title").value.trim(), empId:$("#un_emp").value, perms, approveLeave:$("#un_ceo").checked}; }
+    profile = {name, role:"staff", title:$("#un_title").value.trim() || (kind==="manager" ? "Manager" : ""), empId:$("#un_emp").value, perms, approveLeave:$("#un_ceo").checked, ...(kind==="manager" ? {manager:true} : {})}; }
   btn.disabled = true; btn.textContent = "Creating…";
   try{ await makeLogin(loginId, pw, profile); closeDrawer(); toast(`Login created: ${loginKey(loginId)}`); }
   catch(e){ btn.disabled = false; btn.textContent = "Create login"; msg(e.msg || (e.code==="auth/email-already-in-use" ? "That login ID was used before. Pick another." : e.code==="auth/weak-password" ? "That password is too weak." : "Couldn't create the login. Check your connection and try again.")); }
@@ -3961,6 +3965,7 @@ async function userAction(btn){
   if(act==="pw") return resetPwDrawer(uid);
   if(act==="admin" || act==="unadmin"){ if(uDelArmed!==uid+act){ uDelArmed = uid+act; btn.textContent = act==="admin" ? "Tap again: full access" : "Tap again to remove"; setTimeout(()=>{ uDelArmed=""; render(); }, 4000); return; }
     uDelArmed = ""; try{ await db.doc("users/"+uid).update({role: act==="admin" ? "owner" : "staff", perms: u.perms || {dashboard:"view"}}); toast(act==="admin" ? `${u.name} is now an administrator` : `${u.name} is no longer an administrator`); closeDrawer(); }catch(e){ fail(e); } return; }
+  if(act==="manager"){ try{ await db.doc("users/"+uid).update({role:"staff", manager:true, title:"Manager", perms:{...MANAGER_PERMS}, approveLeave:true}); toast(`${u.name} is now a manager`); closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="staff"){ try{ await db.doc("users/"+uid).update({role:"staff", title:S.emps[u.empId]?.designation||"", perms:{dashboard:"view"}}); toast(`${u.name} is now a staff login. Set their access above.`);  closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="toggle"){ try{ await db.doc("users/"+uid).update({active: u.active===false}); toast(u.active===false ? "Login switched on" : "Login switched off"); closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="del"){ if(uDelArmed!==uid){ uDelArmed = uid; btn.textContent = "Click again to delete"; setTimeout(()=>{ uDelArmed=""; render(); }, 4000); return; }
@@ -6639,7 +6644,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261129113442";
+window.APP_VERSION = "20261202085855";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
