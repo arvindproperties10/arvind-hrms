@@ -4049,14 +4049,15 @@ myatt(){
 },
 myleave(){
   const id = myEmp(); const L = ledger(id);
-  const mine = Object.entries(S.leaves).map(([k,l]) => ({id:k, ...l})).filter(l => l.empId===id).sort((a,b) => (b.from||"").localeCompare(a.from||""));
+  const ymNow = today.slice(0,7), plMonth = plUsedIn(L, ymNow), earnedMonth = ymNow >= L.eligYm ? 1 : 0;
+  const mine = Object.entries(S.leaves).map(([k,l]) => ({id:k, ...l})).filter(l => l.empId===id && (l.status==="pending" || inLvMonth(l.from, l.to, ymNow))).sort((a,b) => (b.from||"").localeCompare(a.from||""));
   const row = l => `<div class="lvrow"><div class="lv-main"><b>${isCompLeave(l) ? "Comp off · " : ""}${fmtDs(l.from)}${l.to!==l.from?` – ${fmtDs(l.to)}`:""}</b><small>${l.days} day${l.days===1?"":"s"}${l.reason?` · ${esc(l.reason)}`:""}</small></div><div class="lv-side">${l.status==="pending" ? `<span class="tag warn">Pending</span><button class="btn small" data-mlcancel="${l.id}">Withdraw</button>` : `<span class="tag ${l.status==="approved"?"ok":"bad"}">${l.status==="approved"?"Approved":"Rejected"}</span>`}</div></div>`;
   const tab = UI.mlTab || "leave";
   const tabs = `<div class="seg mp-tabs" role="tablist"><button data-mltab="leave" aria-pressed="${tab==="leave"}">Leave</button><button data-mltab="perm" aria-pressed="${tab==="perm"}">Permission${permList().some(p=>p.empId===id&&p.status==="pending")?` <span class="mp-dot"></span>`:""}</button></div>`;
   if(tab==="perm") return head("Leave", "") + tabs +
     `<h2 class="sect-h">Ask for permission</h2>${permForm()}<h2 class="sect-h">My permission requests</h2><div class="panel daypanel">${myPermRows(id)}</div>`;
   return head("Leave", "") + tabs +
-    `<div class="sumstrip three"><div><b>${L.balance}</b><span>Available</span></div><div><b>${L.accrued}</b><span>Earned</span></div><div><b>${L.used}</b><span>Used${L.booked?` · ${L.booked} booked`:""}</span></div></div>
+    `<div class="sumstrip three"><div><b>${L.balance}</b><span>Available</span></div><div><b>${earnedMonth}</b><span>Earned this month</span></div><div><b>${plMonth}</b><span>Used this month${L.booked?` · ${L.booked} booked`:""}</span></div></div>
     <p class="hint">${L.waiting ? `Paid leave starts in <b>${monthName(L.eligYm)}</b>, after your first 3 months. Leave before then is unpaid.` : "You earn 1 paid leave every month. Unused days carry forward."}</p>
     <div class="sumstrip co-strip"><div><b>${L.co.free}</b><span>Comp offs</span></div><div><b>${L.co.earned}</b><span>Earned</span></div><div><b>${L.co.used + L.co.booked}</b><span>Used</span></div></div>
     <p class="hint">Work on a weekly off or company holiday to earn 1 comp off. It covers leave in the same month, and one earned in the last week can be used until that Sunday${L.co.next ? ` — use by <b>${fmtDs(L.co.next)}</b>` : ""}. When you take leave, comp offs are used first, then paid leave.</p>
@@ -4064,7 +4065,7 @@ myleave(){
     <div class="panel lv-form"><div class="lv-dates"><div class="field"><label for="ml_from">From</label><input type="date" id="ml_from" min="${today}" value="${today}"></div><div class="field"><label for="ml_to">To</label><input type="date" id="ml_to" min="${today}" value="${today}"></div></div>
       <div class="field"><label for="ml_reason">Reason <span class="opt">optional</span></label><textarea id="ml_reason" rows="2" placeholder="e.g. Family function"></textarea></div>
       <button class="btn primary ck-go" data-act="ml-apply">Send request</button><p class="ck-sub">${L.co.free ? `Your ${L.co.free} comp off${L.co.free===1?"":"s"} will be used first, then paid leave. ` : ""}Days beyond your balance are unpaid. The CEO approves requests.</p></div>
-    <h2 class="sect-h">My requests</h2><div class="panel daypanel">${mine.length ? mine.map(row).join("") : `<p class="empty">No leave requests yet.</p>`}</div>`;
+    <h2 class="sect-h">My requests · ${monthName(ymNow)}</h2><div class="panel daypanel">${mine.length ? mine.map(row).join("") : `<p class="empty">No leave requests this month yet.</p>`}</div>`;
 },
 myslips(){
   const id = myEmp(); const months = new Set();
@@ -4317,9 +4318,15 @@ function permForm(){
     <div class="field"><label for="mp_reason">Reason</label><textarea id="mp_reason" rows="2" placeholder="${t==="late" ? "e.g. Client meeting on the way" : t==="early" ? "e.g. Doctor's appointment" : t==="back" ? "e.g. Was at the site office, GPS wasn't working" : "e.g. Phone battery was dead"}"></textarea></div>
     <button class="btn primary ck-go" data-act="mp-send">Send request</button><p class="ck-sub">Requests for a past day must be sent within 2 days. Your approver sees it straight away. An approved late or early permission doesn't count as a late mark.</p></div>`;
 }
+// Leave section starts fresh every month: requests and monthly figures show from the 1st of the month (balances carry forward).
+// Viewing the current month shows this month and anything booked ahead; an earlier month shows just that month.
+const ymEnd = ym => { const [y,m] = ym.split("-").map(Number); return `${ym}-${pad(new Date(y,m,0).getDate())}`; };
+function inLvMonth(from, to, ym){ const a = `${ym}-01`, b = ym >= today.slice(0,7) ? "9999-12-31" : ymEnd(ym); return (from||"") <= b && (to||from||"") >= a; }
+const plUsedIn = (L, ym) => Object.entries(L.plDay).reduce((n, [d, v]) => d.startsWith(ym) ? n + v : n, 0);
+const lopIn = (id, ym) => { const x = lopDays(id, ym); return x.total - x.lateLop; };
 function myPermRows(id){
-  const mine = permList().filter(p => p.empId===id && p.type!=="forgive").sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.at||"").localeCompare(a.at||""));
-  if(!mine.length) return `<p class="empty">No permission requests yet.</p>`;
+  const mine = permList().filter(p => p.empId===id && p.type!=="forgive" && (p.status==="pending" || inLvMonth(p.date, p.date, today.slice(0,7)))).sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.at||"").localeCompare(a.at||""));
+  if(!mine.length) return `<p class="empty">No permission requests this month yet.</p>`;
   return mine.map(p => `<div class="lvrow"><div class="lv-main"><b>${PERM_TYPES[p.type]} · ${fmtDs(p.date)}</b><small>${permWhat(p)}${p.reason ? ` · ${esc(p.reason)}` : ""}</small></div><div class="lv-side">${p.status==="pending" ? `<span class="tag warn">Pending</span><button class="btn small" data-mpcancel="${p.id}">Withdraw</button>` : `<span class="tag ${p.status==="approved"?"ok":"bad"}">${p.status==="approved"?"Approved":"Rejected"}</span>`}</div></div>`).join("");
 }
 async function permSend(btn){
@@ -4973,14 +4980,15 @@ attendance(){
 },
 
 leave(){
-  const f = UI.leaveFilter;
-  const all = [...Object.entries(S.leaves).map(([id,l])=>({id,...l, _d:l.from})), ...permList().map(p=>({...p, _perm:true, _d:p.date}))].filter(l=>f==="all"||l.status===f).sort((a,b)=>(b._d||"").localeCompare(a._d||""));
-  const tools = `<div class="seg" role="group" aria-label="Filter requests">${[["pending","Pending"],["approved","Approved"],["rejected","Rejected"],["all","All"]].map(([v,t])=>`<button data-lf="${v}" aria-pressed="${f===v}" style="${f===v?"background:var(--accent);color:var(--accent-ink)":""}">${t}</button>`).join("")}</div>${canWrite?`<button class="btn primary" data-act="new-leave">Apply for leave</button>`:""}`;
-  const balRows = activeEmps().sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)).map(e => { const L=ledger(e.id); return `<tr><td>${who(e, e.dept)}</td><td class="num">${L.accrued}</td><td class="num">${L.used}</td><td class="num"><b>${L.balance}</b>${L.booked?` <span class="note">(${L.booked} booked)</span>`:""}</td><td class="num">${L.unpaidMonth?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${today.slice(0,7)}" title="See the dates">${L.unpaidMonth}</button>`:"0"}</td><td class="num">${L.co.balance}</td></tr>`; }).join("");
+  const f = UI.leaveFilter; const ym = UI.lvMonth || today.slice(0,7), cur = ym >= today.slice(0,7);
+  const inM = l => l._perm ? inLvMonth(l.date, l.date, ym) : inLvMonth(l.from, l.to, ym);
+  const all = [...Object.entries(S.leaves).map(([id,l])=>({id,...l, _d:l.from})), ...permList().map(p=>({...p, _perm:true, _d:p.date}))].filter(l => f==="pending" ? l.status==="pending" : inM(l) && (f==="all"||l.status===f)).sort((a,b)=>(b._d||"").localeCompare(a._d||""));
+  const tools = `<div class="seg" role="group" aria-label="Filter requests">${[["pending","Pending"],["approved","Approved"],["rejected","Rejected"],["all","All"]].map(([v,t])=>`<button data-lf="${v}" aria-pressed="${f===v}" style="${f===v?"background:var(--accent);color:var(--accent-ink)":""}">${t}</button>`).join("")}</div>${monthBar(ym, "lv")}${canWrite?`<button class="btn primary" data-act="new-leave">Apply for leave</button>`:""}`;
+  const balRows = activeEmps().sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)).map(e => { const L=ledger(e.id); const lop = lopIn(e.id, ym); return `<tr><td>${who(e, e.dept)}</td><td class="num">${ym >= L.eligYm ? 1 : 0}</td><td class="num">${plUsedIn(L, ym)}</td><td class="num"><b>${L.balance}</b>${L.booked?` <span class="note">(${L.booked} booked)</span>`:""}</td><td class="num">${lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${lop}</button>`:"0"}</td><td class="num">${L.co.balance}</td></tr>`; }).join("");
   const pendN = Object.values(S.leaves).filter(x=>x.status==="pending").length + pendingPerms().length;
-  return head("Leave", `${canApprove() && pendN ? `<b>${pendN} waiting for your approval</b> · ` : ""}1 paid leave a month from ${monthName(LEAVE_START)}. Unused days carry forward; leave beyond the balance is loss of pay. Tuesdays and company holidays don't count.`, tools) +
-   `<div class="leavegrid fill"><div class="panel lg-req"><h2>${f==="all"?"All requests":f[0].toUpperCase()+f.slice(1)+" requests"}</h2><div class="scrollbox">${all.length? all.map(x => x._perm ? permRow(x) : reqRow(x)).join("") : `<p class="empty">No ${f==="all"?"":f} requests.</p>`}</div></div>
-   <div class="panel lg-bal" style="padding:0;overflow:hidden"><div style="padding:16px 18px 4px"><h2>Paid leave balances</h2></div><div class="scrollbox stickyhead" style="overflow:auto"><table><thead><tr><th>Employee</th><th class="num">Earned</th><th class="num">Used</th><th class="num" title="Balance"><span class="lbl-long">Balance</span><span class="lbl-short">Left</span></th><th class="num" title="Loss of pay days this month (leave beyond the balance, and absent days)"><span class="lbl-long">LOP</span><span class="lbl-short">LOP</span></th><th class="num" title="Comp offs available"><span class="lbl-long">Comp off</span><span class="lbl-short">C/off</span></th></tr></thead><tbody>${balRows||`<tr><td colspan="6" class="empty">No staff yet.</td></tr>`}</tbody></table></div></div>${holidaysPanel()}</div>`;
+  return head("Leave", `${canApprove() && pendN ? `<b>${pendN} waiting for your approval</b> · ` : ""}1 paid leave a month from ${monthName(LEAVE_START)}. Unused days carry forward; leave beyond the balance is loss of pay. Tuesdays and company holidays don't count. Requests and the monthly figures start fresh on the 1st of every month; balances carry forward.`, tools) +
+   `<div class="leavegrid fill"><div class="panel lg-req"><h2>${f==="pending" ? "Pending requests" : (f==="all"?"All requests":f[0].toUpperCase()+f.slice(1)+" requests") + " · " + monthName(ym) + (cur ? " onward" : "")}</h2><div class="scrollbox">${all.length? all.map(x => x._perm ? permRow(x) : reqRow(x)).join("") : `<p class="empty">No ${f==="all"?"":f} requests.</p>`}</div></div>
+   <div class="panel lg-bal" style="padding:0;overflow:hidden"><div style="padding:16px 18px 4px"><h2>Paid leave · ${monthName(ym)}</h2><p class="note" style="margin:2px 0 0">Earned, used and LOP are for this month. Balance and comp offs are what's available today.</p></div><div class="scrollbox stickyhead" style="overflow:auto"><table><thead><tr><th>Employee</th><th class="num" title="Paid leave earned in this month">Earned</th><th class="num" title="Paid leave used in this month">Used</th><th class="num" title="Balance available today"><span class="lbl-long">Balance</span><span class="lbl-short">Left</span></th><th class="num" title="Loss of pay days in this month (leave beyond the balance, and absent days)"><span class="lbl-long">LOP</span><span class="lbl-short">LOP</span></th><th class="num" title="Comp offs available"><span class="lbl-long">Comp off</span><span class="lbl-short">C/off</span></th></tr></thead><tbody>${balRows||`<tr><td colspan="6" class="empty">No staff yet.</td></tr>`}</tbody></table></div></div>${holidaysPanel()}</div>`;
 },
 
 payroll(){
@@ -5978,6 +5986,7 @@ document.addEventListener("click", async ev => {
   else if(a==="att-clear"){ UI.attDate=""; render(); }
   else if(a==="hol-prev"||a==="hol-next"){ UI.holYear = String(+(UI.holYear||today.slice(0,4)) + (a==="hol-prev"?-1:1)); render(); }
   else if(a==="hol-add") addHoliday();
+  else if(a==="lv-mprev"||a==="lv-mnext"){ const n = shiftYm(UI.lvMonth||today.slice(0,7), a==="lv-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.lvMonth=n; render(); } }
   else if(a==="pay-mprev"||a==="pay-mnext"){ const n = shiftYm(UI.payMonth||today.slice(0,7), a==="pay-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.payMonth=n; render(); } }
   else if(a==="inc-mprev"||a==="inc-mnext"){ const n = shiftYm(UI.incMonth||today.slice(0,7), a==="inc-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.incMonth=n; UI.incDraft={}; closeDrawer(); render(); } }
   else if(a==="punch-in"||a==="punch-out"){ t.disabled=true; await punch(a==="punch-in"?"in":"out"); render(); }
@@ -6655,7 +6664,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261203051131";
+window.APP_VERSION = "20261203093117";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
