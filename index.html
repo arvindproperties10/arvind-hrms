@@ -3115,7 +3115,7 @@ const WEEKLY_OFF = 2; // Tuesday — offices closed
 const G1 = "Tele-Calling Executive Grade 1";
 const TELE_ROLES = ["Tele-Calling Executive",G1,"Senior Tele-Calling Executive"];
 const SALES_ROLES = ["Sales","Senior Sales Executive","Team Leader"];
-const DEPTS = [...TELE_ROLES, ...SALES_ROLES, "Reception","Housekeeping","Administration","Accounts"];
+const DEPTS = ["Manager", ...TELE_ROLES, ...SALES_ROLES, "Reception","Housekeeping","Administration","Accounts"];
 const DEPT_OLD = {"Tele Calling":"Tele-Calling Executive","Tele-Calling":"Tele-Calling Executive","Sales Executives":"Sales","Receptionist":"Reception","HR":"Administration","Tele-Calling Executive Grade 2":G1};
 const isTele = d => TELE_ROLES.includes(d), isSalesR = d => SALES_ROLES.includes(d);
 const normDept = d => DEPT_OLD[d] || d;
@@ -4107,8 +4107,8 @@ team(){
   const src = Object.keys(S.dir).length ? S.dir : Object.fromEntries(Object.entries(S.emps).filter(([,e]) => e.status!=="Exited").map(([id,e]) => [id, {name:e.name, code:e.code, designation:e.designation, dept:e.dept, team:S.emps[e.reportsTo]?.name||"", location:e.location, bday:(e.dob||"").slice(5), companyPhone:e.companyPhone, phone:e.companyPhone||e.phone||"", dob:e.dob||""}]));
   const all = Object.entries(src).map(([id,d]) => ({id, ...d})).filter(d => d.name);
   const list = all.filter(d => !q || [d.name, d.code, d.designation, d.dept, d.team, d.location].join(" ").toLowerCase().includes(q));
-  const groups = {}; list.forEach(d => { const g = isTele(d.dept) ? "Tele-calling" : d.dept==="Team Leader" || /team lead/i.test(d.designation||"") ? "Team leaders" : isSalesR(d.dept) ? "Sales" : d.dept || "Others"; (groups[g] = groups[g] || []).push(d); });
-  const order = ["Team leaders","Sales","Tele-calling","Reception","Administration","Accounts","Housekeeping","Others"];
+  const groups = {}; list.forEach(d => { const g = d.dept==="Manager" ? "Managers" : isTele(d.dept) ? "Tele-calling" : d.dept==="Team Leader" || /team lead/i.test(d.designation||"") ? "Team leaders" : isSalesR(d.dept) ? "Sales" : d.dept || "Others"; (groups[g] = groups[g] || []).push(d); });
+  const order = ["Managers","Team leaders","Sales","Tele-calling","Reception","Administration","Accounts","Housekeeping","Others"];
   const keys = Object.keys(groups).sort((a,b) => (order.indexOf(a)<0?99:order.indexOf(a)) - (order.indexOf(b)<0?99:order.indexOf(b)) || a.localeCompare(b));
   const card = d => `<div class="person"><span class="av">${esc(initials(d.name))}</span><div class="ps-mid"><b>${esc(d.name)}${d.id===myEmp()?` <span class="pill mute">You</span>`:""}</b><small>${esc(d.designation || d.dept || "")}</small><small class="ps-meta">${[d.code, d.team ? `${esc(d.team)}'s team` : "", esc(d.location||"")].filter(Boolean).join(" · ")}</small>${(d.phone||d.companyPhone) ? `<a class="ps-num" href="tel:${esc((d.phone||d.companyPhone).replace(/[^0-9+]/g,""))}">📞 ${esc(d.phone||d.companyPhone)}</a>` : ""}${(d.dob||d.bday) ? `<small class="ps-bday">🎂 ${d.dob && d.dob.length===10 ? new Date(d.dob+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : bdayTxt(d.bday)}${(d.bday||"")===today.slice(5) ? " · today!" : ""}</small>` : ""}</div>${(d.phone||d.companyPhone) ? `<a class="ps-call" href="tel:${esc((d.phone||d.companyPhone).replace(/[^0-9+]/g,""))}" aria-label="Call ${esc(d.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l1.6 4-2 1.3a11 11 0 0 0 5.1 5.1l1.3-2 4 1.6v3a2 2 0 0 1-2.2 2A16 16 0 0 1 3 6.2 2 2 0 0 1 5 4z"/></svg></a>` : ""}</div>`;
   return head("Team", `${all.length} ${all.length===1 ? "person" : "people"} at Srigandha Properties`) +
@@ -5321,7 +5321,7 @@ function openDrawer(html){ $("#overlay").innerHTML = `<div class="scrim" data-ac
 function closeDrawer(){ $("#overlay").innerHTML = ""; UI.incOpen = ""; }
 
 function empDrawer(id){
-  const e = id ? {...S.emps[id]} : {code:nextCode(), status:"Active", dept:DEPTS[0], location:LOCS[0], joined:today};
+  const e = id ? {...S.emps[id]} : {code:nextCode(), status:"Active", dept:TELE_ROLES[0], location:LOCS[0], joined:today};
   const s = id ? (S.sal[id]||{}) : {pf:true};
   const ro = !canWrite ? "disabled" : "";
   const fld = (k,l,type="text",v=e[k],extra="") => { const inp = `<input id="f_${k}" type="${type}" value="${esc(v??"")}" ${ro}>`;
@@ -5487,9 +5487,9 @@ async function tablePdf({title, sub, head, rows, total, align, widths, filename,
 const rs = n => "Rs " + Math.round(+n||0).toLocaleString("en-IN");
 function empFiltered(){ const q = (UI.empQ||"").toLowerCase(); return empList().filter(e => (!UI.empDept || e.dept===UI.empDept) && (!UI.empTeam || e.reportsTo===UI.empTeam || e.id===UI.empTeam) && (UI.empStatus==="All" || (e.status||"Active")===UI.empStatus) && (!q || [e.name,e.code,e.designation,e.phone,e.companyPhone].join(" ").toLowerCase().includes(q))).sort((a,b)=>DEPTS.indexOf(a.dept)-DEPTS.indexOf(b.dept) || byRank(a,b)); }
 // Department = the team someone belongs to; Designation = their job title (the graded role where there is one)
-const DEPT_OF_ROLE = {"Reception":"Front Office","Housekeeping":"Housekeeping","Administration":"Administration","Accounts":"Accounts"};
+const DEPT_OF_ROLE = {"Manager":"Management","Reception":"Front Office","Housekeeping":"Housekeeping","Administration":"Administration","Accounts":"Accounts"};
 function empDeptName(e){ const r = normDept(e.dept||""); return isTele(r) ? "Tele-Calling" : isSalesR(r) ? "Sales" : (DEPT_OF_ROLE[r] || r || ""); }
-function empDesig(e){ const r = normDept(e.dept||""); return (isTele(r) || r==="Senior Sales Executive" || r==="Team Leader") ? r : (e.designation || r || ""); }
+function empDesig(e){ const r = normDept(e.dept||""); return (isTele(r) || r==="Senior Sales Executive" || r==="Team Leader" || r==="Manager") ? r : (e.designation || r || ""); }
 // Employees PDF: the person picks which columns go into the print
 const EMP_PDF_FIELDS = [
   ["code","Employee ID",16,e=>e.code||""], ["name","Name",42,e=>e.name||""], ["designation","Designation",38,e=>empDesig(e)],
@@ -6664,7 +6664,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261203093117";
+window.APP_VERSION = "20261203122456";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
