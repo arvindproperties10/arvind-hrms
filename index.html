@@ -4530,14 +4530,25 @@ const lateLopDays = n => Math.floor(n/3) * 0.5;
 
 function distM(a, b, c, d){ const R = 6371000, r = x => x*Math.PI/180; const dl = r(c-a), dn = r(d-b); const h = Math.sin(dl/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function nearestPlace(lat, lng){ let best = null; for(const p of PLACES){ const d = distM(lat, lng, p.lat, p.lng); if(!best || d - p.r < best.d - best.p.r) best = {p, d}; } return best; }
+// Many phones hand back a rough first fix (Wi-Fi / mobile tower, often ±500 m to 2 km) before GPS locks on.
+// So keep listening for up to 20 s and use the best fix: stop early once it's sharp (±25 m) or clearly inside a check-in place.
 function getPos(){
   return new Promise((res, rej) => {
     if(!navigator.geolocation) return rej({msg:"This phone or browser can't share its location."});
-    navigator.geolocation.getCurrentPosition(p => res({lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, at:Date.now()}),
-      e => rej({code:e.code, msg: e.code===1 ? "Location access is blocked. Allow location for this app in your phone or browser settings, then try again."
+    let best = null, done = false, wid = null, cap = 0, mid = 0; const t0 = Date.now();
+    const finish = (ok, v) => { if(done) return; done = true; try{ navigator.geolocation.clearWatch(wid); }catch(_){} clearTimeout(cap); clearTimeout(mid); ok ? res(v) : rej(v); };
+    const sharp = f => { if(f.acc <= 25) return true; const n = nearestPlace(f.lat, f.lng); return n.d + f.acc <= n.p.r; };
+    const err = e => ({code:e.code, msg: e.code===1 ? "Location access is blocked. Allow location for this app in your phone or browser settings, then try again."
                   : e.code===3 ? "Couldn't get your location in time. Move near a window or step outside, then try again."
-                  : "Couldn't get your location. Turn on location (GPS) and try again."}),
-      {enableHighAccuracy:true, timeout:25000, maximumAge:0});
+                  : "Couldn't get your location. Turn on location (GPS) and try again."});
+    wid = navigator.geolocation.watchPosition(p => {
+      const f = {lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, at:Date.now()};
+      if(!best || f.acc <= best.acc) best = f;
+      CK.acc = Math.round(best.acc); const el = document.getElementById("ck_acc"); if(el) el.textContent = `Accuracy right now: ±${CK.acc} m`;
+      if(sharp(best)) finish(true, best);
+    }, e => { if(e.code===1 || !best && Date.now() - t0 > 19000) finish(false, err(e)); }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+    mid = setTimeout(() => { if(best && best.acc <= 60) finish(true, best); }, 8000);                 // good enough after 8 s
+    cap = setTimeout(() => best ? finish(true, best) : finish(false, err({code:3})), 20000);           // use whatever is best by 20 s
   });
 }
 function shrinkPhoto(file, max=360){
@@ -4582,13 +4593,13 @@ function camErrHtml(){
   return `<div class="ck-err">${why}</div>`;
 }
 async function ckLocate(kind){
-  CK.kind = kind; CK.err = ""; CK.far = null; CK.step = "locating"; render();
+  CK.kind = kind; CK.err = ""; CK.far = null; CK.acc = 0; CK.step = "locating"; render();
   try{
     const pos = await getPos(); let n = nearestPlace(pos.lat, pos.lng); CK.field = false;
     if(n.d > n.p.r && fieldOk()){ n = {p:{id:"field", name:"Field", r:0}, d:n.d}; CK.field = true; }
     if(n.d > n.p.r && !CK.field){
       CK.step = "idle"; CK.far = {lat:pos.lat, lng:pos.lng, acc:pos.acc, p:n.p, d:n.d};
-      CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. You can check ${kind} only within ${n.p.r} m of ${n.p.name} or at another check-in place (Head Office, Site Office, Home Office, Vruksha, Vistara).` + (pos.acc > 100 ? ` Your phone's location is rough right now (±${Math.round(pos.acc)} m), so moving near a window may help.` : "");
+      CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. You can check ${kind} only within ${n.p.r} m of ${n.p.name} or at another check-in place (Head Office, Site Office, Home Office, Vruksha, Vistara).` + (pos.acc > 800 ? ` Your phone is only sharing an approximate location (±${(pos.acc/1000).toFixed(1)} km). Turn on precise location: phone Settings → Location → App permissions → Chrome (or this app) → switch on "Use precise location". Also switch on Settings → Location → Location services → Google Location Accuracy, then try again.` : pos.acc > 100 ? ` Your phone's location is rough right now (±${Math.round(pos.acc)} m), so moving near a window or stepping outside for a moment may help.` : "");
       render(); return;
     }
     CK.pos = pos; CK.near = n; CK.step = "selfie"; render();
@@ -4703,7 +4714,7 @@ function checkinCard(){
   const tag = v ? (v.st==="HD" ? `<span class="tag warn">Half day</span>` : v.late ? `<span class="tag warn">Late</span>` : v.pLate ? `<span class="tag ok">Late · permitted</span>` : `<span class="tag ok">On time</span>`) : "";
   let top, body;
   if(CK.step==="locating"){ top = ckState("Checking location","busy");
-    body = `<div class="ck-center"><span class="spin"></span><p class="ck-msg">Finding where you are…</p><p class="ck-sub">Keep this screen open. Indoors it can take up to 20 seconds.</p></div>`; }
+    body = `<div class="ck-center"><span class="spin"></span><p class="ck-msg">Finding where you are…</p><p class="ck-sub" id="ck_acc">${CK.acc ? `Accuracy right now: ±${CK.acc} m` : "Waiting for GPS…"}</p><p class="ck-sub">Keep this screen open. Indoors it can take up to 20 seconds.</p></div>`; }
   else if(CK.step==="selfie"){ top = ckState("Location confirmed","ok");
     body = `${where}<div class="ck-center"><div class="ck-ic big">${CAM}</div><p class="ck-msg">Take a quick selfie</p><p class="ck-sub">It confirms it's really you checking ${CK.kind==="in" ? "in" : "out"}.</p></div>
       ${camErrHtml()}<button class="btn primary ck-go" data-act="cam-open">${CAM}<span>${CK.camErr ? "Try the camera again" : "Open camera"}</span></button>
@@ -6644,7 +6655,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261202085855";
+window.APP_VERSION = "20261203051131";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
