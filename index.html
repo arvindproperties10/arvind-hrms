@@ -3242,8 +3242,9 @@ const empList = () => Object.entries(S.emps).map(([id,e])=>({id,...e})).sort((a,
 const activeOn = (e, d) => e.status !== "Exited" && (!e.joined || e.joined <= d) && (!e.exitDate || e.exitDate >= d);
 const activeEmps = (d=today) => empList().filter(e => activeOn(e,d));
 const realEmps = (d=today) => activeEmps(d).filter(e => !e.test);   // test accounts left out of counts and incentives
-function leaveOn(id, d){ return Object.values(S.leaves).find(l => l.empId===id && l.status==="approved" && l.from<=d && l.to>=d); }
-function statusOn(id, d){ const m = S.att[d]?.marks?.[id]; if(m) return m; if(leaveOn(id,d)) return "L"; const c = ciEval(ciFor(id, d)); if(c) return (c.noOut && d < today) ? "HD" : c.st; if(autoAbsent(id, d)) return "A"; return null; }
+function leaveOn(id, d){ return (idx().lvEmp[id] || []).find(l => l.from<=d && l.to>=d); }
+function statusOn(id, d){ return memo("st", id + "|" + d, () => statusOn0(id, d)); }
+function statusOn0(id, d){ const m = S.att[d]?.marks?.[id]; if(m) return m; if(leaveOn(id,d)) return "L"; const c = ciEval(ciFor(id, d)); if(c) return (c.noOut && d < today) ? "HD" : c.st; if(autoAbsent(id, d)) return "A"; return null; }
 // Paid-leave ledger: +1 at the start of every month from LEAVE_START (or the joining month), leave days use the balance in date order,
 // and any leave day with no balance left is unpaid (loss of pay).
 let LEDGER = {};
@@ -3323,7 +3324,8 @@ const leaders = () => empList().filter(e => isTL(e) && e.status!=="Exited");
 const byRank = (a,b) => (isTL(b)-isTL(a)) || (a.code||"").localeCompare(b.code||"");
 const hasSample = () =>Object.values(S.emps).some(e=>e.sample);
 
-function payFor(id, ym){
+function payFor(id, ym){ return {...memo("pay", id + "|" + ym, () => payFor0(id, ym))}; }
+function payFor0(id, ym){
   const [y,m] = ym.split("-").map(Number); const dim = new Date(y,m,0).getDate();
   const e = S.emps[id]; const s = S.sal[id] || {};
   let working=0, eligible=0, lop=0, unmarked=0, present=0, leave=0, leaveLop=0;
@@ -3345,7 +3347,8 @@ function payFor(id, ym){
   return {perDay: Math.round(perDay), dim, working, eligible, paid, lop, leaveLop, lates, lateLop, unmarked, present, leave, gross, earned, lopAmt, net:earned, hasSalary: gross>0};
 }
 function rowFor(id, ym){ const r = runFinal(ym) ? S.runs[ym].rows?.[id] : null; return r ? r : payFor(id, ym); }
-function payList(ym){
+function payList(ym){ return memo("payList", ym, () => payList0(ym)).slice(); }
+function payList0(ym){
   ensureMonth(ym);
   if(runFinal(ym)) return Object.entries(S.runs[ym].rows||{}).map(([id,r]) => ({e:{id, ...(S.emps[id]||{}), name:S.emps[id]?.name||r.name, code:S.emps[id]?.code||r.code, dept:normDept(r.dept), designation:r.designation}, p:r})).sort((a,b)=>(a.e.code||"").localeCompare(b.e.code||""));
   const [y,m] = ym.split("-").map(Number); const first=`${ym}-01`, last=`${ym}-${pad(new Date(y,m,0).getDate())}`;
@@ -3489,7 +3492,7 @@ async function syncDirectory(){
 
 // ---------- rendering ----------
 let raf = 0;
-function render(){ LEDGER = {}; if(raf) return; raf = requestAnimationFrame(()=>{ raf=0; draw(); }); }
+function render(){ LEDGER = {}; bumpIdx(); if(raf) return; raf = requestAnimationFrame(()=>{ raf=0; draw(); }); }
 const RO_ALLOW = '#attDate,#payMonth,#incMonth,#regDate,[data-reset="payMonth"],[data-reset="incMonth"],[data-act$="-prev"],[data-act$="-next"],[data-act$="-today"],[data-incslide],[data-incopen],[data-act="close"],[data-act="export"],[data-act="inc-export"],#empQ,#empDept,#empStatus,#empTeam,[data-lf],#incDoneBtn,[data-slip],[data-emp],[data-go]';
 // minimal blue-glass steppers for number boxes (replace the browser's own spinner)
 const STEP_UP = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg>', STEP_DN = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg>';
@@ -4261,8 +4264,22 @@ const PERM_BACK_DAYS = 2, PERM_AHEAD_DAYS = 30;   // a past day can be asked abo
 const addDays = (d, n) => { const x = parse(d); x.setDate(x.getDate() + n); return iso(x); };
 const istTs = (d, hm) => new Date(`${d}T${hm}:00+05:30`);
 const hm12 = hm => { if(!hm) return ""; const [h, m] = hm.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${h < 12 ? "AM" : "PM"}`; };
-const permList = () => Object.entries(S.perms || {}).map(([id, p]) => ({id, ...p}));
-function permsOn(id, d, status = "approved"){ return permList().filter(p => p.empId===id && p.date===d && (!status || p.status===status)).sort((a,b) => PERM_ORDER[a.type]-PERM_ORDER[b.type]); }
+// ---- speed: lookups rebuilt once per screen draw instead of scanning every record on every call ----
+let IDX_GEN = 0, IDX = null, MEMO = {gen:-1};
+function bumpIdx(){ IDX_GEN++; }
+function idx(){
+  if(IDX && IDX.gen === IDX_GEN) return IDX;
+  const permAll = Object.entries(S.perms || {}).map(([id, p]) => ({id, ...p}));
+  const permDay = {}, permEmp = {}, lvEmp = {}, ciEmp = {};
+  for(const p of permAll){ (permDay[p.empId + "|" + p.date] ||= []).push(p); (permEmp[p.empId] ||= []).push(p); }
+  for(const a of Object.values(permDay)) a.sort((x,y) => PERM_ORDER[x.type]-PERM_ORDER[y.type]);
+  for(const l of Object.values(S.leaves || {})) if(l && l.status==="approved") (lvEmp[l.empId] ||= []).push(l);
+  for(const c of Object.values(S.ci || {})) if(c && c.empId) (ciEmp[c.empId] ||= []).push(c);
+  return IDX = {gen:IDX_GEN, permAll, permDay, permEmp, lvEmp, ciEmp};
+}
+function memo(kind, key, fn){ if(MEMO.gen !== IDX_GEN) MEMO = {gen:IDX_GEN}; const m = MEMO[kind] ||= new Map(); if(m.has(key)) return m.get(key); const v = fn(); m.set(key, v); return v; }
+const permList = () => idx().permAll.map(p => ({...p}));
+function permsOn(id, d, status = "approved"){ return (idx().permDay[id + "|" + d] || []).filter(p => !status || p.status===status); }
 const durTxt = m => { const h = Math.floor(m/60), mm = m%60; return h ? `${h} hr${mm ? ` ${mm} min` : ""}` : `${mm} min`; };
 function permDur(p){
   if(p.type==="late") return durTxt(Math.max(0, hm2m(p.time) - hm2m(SHIFT.start))) + " late";
@@ -4399,7 +4416,7 @@ function loadOffDayCi(){
 function compEarned(id){
   const e = S.emps[id] || {}; const out = new Set();
   const ok = d => d && d >= COMP_FROM && d <= today && isOff(d) && !(e.joined && d < e.joined);
-  for(const c of Object.values(S.ci)) if(c.empId===id && c.in && !c.in.manual && ok(c.date) && S.att[c.date]?.marks?.[id]!=="A") out.add(c.date);
+  for(const c of idx().ciEmp[id] || []) if(c.in && !c.in.manual && ok(c.date) && S.att[c.date]?.marks?.[id]!=="A") out.add(c.date);
   for(const [d, a] of Object.entries(S.att)) if(a?.marks?.[id]==="P" && ok(d)) out.add(d);
   return [...out].sort();
 }
@@ -4524,8 +4541,8 @@ function autoAbsent(id, d){
 // Late marks that count toward loss of pay: late check-in on a day HR hasn't marked and that isn't leave.
 function latesIn(id, ym){
   const days = new Set();
-  for(const c of Object.values(S.ci)) if(c.empId===id && c.date && c.date.slice(0,7)===ym) days.add(c.date);
-  for(const p of Object.values(S.perms||{})) if(p.empId===id && p.status==="approved" && p.type==="in" && (p.date||"").slice(0,7)===ym) days.add(p.date);
+  for(const c of idx().ciEmp[id] || []) if(c.date && c.date.slice(0,7)===ym) days.add(c.date);
+  for(const p of idx().permEmp[id] || []) if(p.status==="approved" && p.type==="in" && (p.date||"").slice(0,7)===ym) days.add(p.date);
   let n = 0;
   for(const d of days){
     if(S.att[d]?.marks?.[id] || leaveOn(id, d)) continue;
@@ -6664,7 +6681,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261203122456";
+window.APP_VERSION = "20261205054427";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
