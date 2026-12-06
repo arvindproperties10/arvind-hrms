@@ -3084,6 +3084,7 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
 .icon-note img{border-radius:11px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .icon-note p{margin:3px 0 6px;font-size:13.5px}.icon-note ol{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.45}
 .icon-note .icon-acts{display:flex;gap:8px;flex-wrap:wrap}
+.lop-why .lop-ex{display:block;margin-top:6px}.lop-waived .lop-amt{color:var(--ok,#1a7f37)}.ex-pill{margin-left:4px}
 </style>
 </head>
 <body>
@@ -3347,7 +3348,7 @@ function payFor0(id, ym){
     const st = statusOn(id, ds);
     if(st==="A"){ const cv = ledger(id).cover[ds]||0; leave+=cv; lop+=1-cv; } else if(st==="HD"){ present+=.5; const cv = ledger(id).cover[ds]||0; leave+=cv; lop+=.5-cv; } else if(st==="P") present++; else if(st==="L"){ const u = ledger(id).unpaidAmt[ds]||0; lop+=u; leaveLop+=u; leave+=1-u; } else if(ds<=today) unmarked++;
   }
-  const lates = latesIn(id, ym), lateLop = lateLopDays(lates); lop += lateLop;
+  const lates = latesIn(id, ym), lateWaived = lateExcused(id, ym) ? lateLopDays(lates) : 0, lateLop = lateLopFor(id, ym, lates); lop += lateLop;
   const paid = Math.max(0, eligible - lop);
   const gross = monthlyPay(s);
   // calendar-day rule: one day's pay is monthly pay ÷ the days in that month (28 to 31)
@@ -3355,7 +3356,7 @@ function payFor0(id, ym){
   const perDay = gross/dim;
   const earned = notOnRolls ? Math.round(perDay * Math.max(0, dim - notOnRolls - lop)) : Math.max(0, Math.round(gross - perDay*lop));
   const lopAmt = gross - earned;
-  return {perDay: Math.round(perDay), dim, working, eligible, paid, lop, leaveLop, lates, lateLop, unmarked, present, leave, gross, earned, lopAmt, net:earned, hasSalary: gross>0};
+  return {perDay: Math.round(perDay), dim, working, eligible, paid, lop, leaveLop, lates, lateLop, lateWaived, unmarked, present, leave, gross, earned, lopAmt, net:earned, hasSalary: gross>0};
 }
 function rowFor(id, ym){ const r = runFinal(ym) ? S.runs[ym].rows?.[id] : null; return r ? r : payFor(id, ym); }
 function payList(ym){ return memo("payList", ym, () => payList0(ym)).slice(); }
@@ -4574,6 +4575,9 @@ function latesIn(id, ym){
   return n;
 }
 const lateLopDays = n => Math.floor(n/3) * 0.5;
+// Payroll can excuse someone's late / short-hours deduction for a month (kept on that month's payroll run until it is finalized)
+const lateExcused = (id, ym) => !!S.runs[ym]?.excuse?.[id];
+const lateLopFor = (id, ym, n) => lateExcused(id, ym) ? 0 : lateLopDays(n);
 
 function distM(a, b, c, d){ const R = 6371000, r = x => x*Math.PI/180; const dl = r(c-a), dn = r(d-b); const h = Math.sin(dl/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function nearestPlace(lat, lng){ let best = null; for(const p of PLACES){ const d = distM(lat, lng, p.lat, p.lng); if(!best || d - p.r < best.d - best.p.r) best = {p, d}; } return best; }
@@ -4736,7 +4740,7 @@ function monthStats(id, ym){
   const s = {P:0, HD:0, A:0, L:0, late:0};
   for(let i=1;i<=dim;i++){ const d = `${ym}-${pad(i)}`; if(d > today || isOff(d)) continue; if(e.joined && d < e.joined) continue;
     const st = statusOn(id, d); if(st && s[st]!=null) s[st]++; }
-  s.late = latesIn(id, ym); s.lateLop = lateLopDays(s.late);
+  s.late = latesIn(id, ym); s.lateLop = lateLopFor(id, ym, s.late);
   return s;
 }
 
@@ -5050,7 +5054,7 @@ payroll(){
   }
   return head("Payroll", `${monthName(ym)} · ${rows[0]?.p.working ?? 0} working days (Tuesdays off${(()=>{ const n = Object.keys(HOL).filter(d=>d.startsWith(ym) && parse(d).getDay()!==WEEKLY_OFF).length; return n ? `, ${n} company holiday${n>1?"s":""}` : ""; })()})`, tools) + notes +
    `<div class="tablewrap fill stickyhead"><table class="t-pay"><thead><tr><th>Employee</th><th class="num">Paid days</th><th class="num">LOP</th><th class="num">Monthly pay</th><th class="num">LOP deduction</th><th class="num">Net pay</th></tr></thead><tbody>
-   ${rows.map(({e,p})=>`<tr class="click" data-slip="${e.id}"><td>${who(e, e.dept)}</td><td class="num">${p.paid} / ${p.working}${p.lop?`<button type="button" class="pill bad lop-btn lop-mini" data-lop="${e.id}" data-ym="${ym}">LOP ${p.lop}</button>`:""}</td><td class="num">${p.lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${p.lop}</button>`:"0"}</td><td class="num">${p.hasSalary?inr(p.gross):`<span class="pill warn">Salary not set</span>`}</td><td class="num">${p.lopAmt?`−${inr(p.lopAmt)}`:"—"}</td><td class="num"><b>${inr(p.net)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No employees on the rolls this month.</td></tr>`}
+   ${rows.map(({e,p})=>`<tr class="click" data-slip="${e.id}"><td>${who(e, e.dept)}</td><td class="num">${p.paid} / ${p.working}${p.lop?`<button type="button" class="pill bad lop-btn lop-mini" data-lop="${e.id}" data-ym="${ym}">LOP ${p.lop}</button>`:""}${p.lateWaived?`<button type="button" class="pill ok lop-btn lop-mini ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${p.lop}</button>`:"0"}${p.lateWaived?` <button type="button" class="pill ok lop-btn ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.hasSalary?inr(p.gross):`<span class="pill warn">Salary not set</span>`}</td><td class="num">${p.lopAmt?`−${inr(p.lopAmt)}`:"—"}</td><td class="num"><b>${inr(p.net)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No employees on the rolls this month.</td></tr>`}
    </tbody>${rows.length?`<tfoot><tr><td>Total · ${rows.length} employees</td><td></td><td></td><td class="num">${inr(T.gross)}</td><td class="num">${T.lopAmt?`−${inr(T.lopAmt)}`:"—"}</td><td class="num">${inr(T.net)}</td></tr></tfoot>`:""}</table></div>
    <p class="note">One day's pay is monthly pay ÷ the number of days in that month (30 or 31; 28 or 29 in February). Each loss-of-pay day takes off one day's pay; someone who joins or leaves mid-month is paid for each day on the rolls at the same rate. Absences, half days and leave beyond the paid-leave balance count as loss of pay. No PF, ESI or professional tax is deducted. Incentives are paid separately on the ${C.incDay}th. Select a row to see the payslip.</p>`;
 },
@@ -5460,7 +5464,7 @@ function slipDrawer(id){
   <div class="body"><div class="slip">
     <div class="top"><div><b>Srigandha Properties</b><div style="opacity:.85;font-size:12.5px">Payslip for ${monthName(ym)}${runFinal(ym)?" · Final":" · Draft"}</div></div><div style="text-align:right"><b>${esc(e.name)}</b><div style="opacity:.85;font-size:12.5px">${esc(e.code)} · ${esc(e.designation||"")}</div></div></div>
     <div class="rows">
-      <div class="col"><span class="h">Attendance</span>${ln("Working days",p.working)}${ln("Days on rolls",p.eligible)}${ln("Paid leave",p.leave)}${ln("Loss of pay",p.lop)}${p.lateLop?ln(`incl. ${p.lates} late / short days`,p.lateLop):""}${ln("Paid days",p.paid,"t")}</div>
+      <div class="col"><span class="h">Attendance</span>${ln("Working days",p.working)}${ln("Days on rolls",p.eligible)}${ln("Paid leave",p.leave)}${ln("Loss of pay",p.lop)}${p.lateLop?ln(`incl. ${p.lates} late / short days`,p.lateLop):""}${p.lateWaived?ln(`${p.lates} late / short days`,"Excused"):""}${ln("Paid days",p.paid,"t")}</div>
       <div class="col"><span class="h">Earnings</span>${ln("Monthly pay",inr(p.gross))}${p.gross&&p.perDay?ln(`One day (÷ ${p.dim||"days in month"})`,inr(p.perDay)):""}${ln("Loss of pay",p.lopAmt?"−"+inr(p.lopAmt):"—")}${ln("Earned",inr(p.earned),"t")}</div>
     </div>
     <div class="rows" style="border-top:1px solid var(--line)">
@@ -5469,7 +5473,7 @@ function slipDrawer(id){
     </div>
     <div class="net"><span>Net pay</span><span>${inr(p.net)}</span></div>
   </div>${p.unmarked?`<p class="note">${p.unmarked} day${p.unmarked>1?"s":""} without an attendance mark are counted as paid.</p>`:""}</div>
-  <footer><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="slip-pdf" data-id="${id}">Download payslip</button></footer>`);
+  <footer><button class="btn" data-act="close">Close</button>${canEditView("payroll") && !runFinal(ym) && (p.lateLop || p.lateWaived) ? `<button class="btn" data-act="late-excuse" data-id="${id}" data-ym="${ym}" data-on="${p.lateWaived ? 0 : 1}" data-from="slip">${p.lateWaived ? "Undo short-hours excuse" : "Excuse short-hours deduction"}</button>` : ""}<button class="btn primary" data-act="slip-pdf" data-id="${id}">Download payslip</button></footer>`);
 }
 
 // ---------- payroll / incentive report as a PDF (A4 landscape table) ----------
@@ -5593,8 +5597,8 @@ function lopDays(id, ym){
     if(L.plDay[ds] > 0) pl.push({ds, amt:L.plDay[ds], why: st==="HD" ? "Half day" : st==="A" ? "Absent" : "Leave"});
     if(L.coDay[ds] > 0) co.push({ds, amt:L.coDay[ds], why: st==="HD" ? "Half day" : st==="A" ? "Absent" : "Leave"});
   }
-  const lates = latesIn(id, ym), lateLop = lateLopDays(lates);
-  return {days:out, pl, co, lates, lateLop, total:out.reduce((t,x)=>t+x.amt,0) + lateLop, plTotal:pl.reduce((t,x)=>t+x.amt,0), coTotal:co.reduce((t,x)=>t+x.amt,0)};
+  const lates = latesIn(id, ym), lateLop = lateLopFor(id, ym, lates), lateWaived = lateExcused(id, ym) ? lateLopDays(lates) : 0;
+  return {days:out, pl, co, lates, lateLop, lateWaived, total:out.reduce((t,x)=>t+x.amt,0) + lateLop, plTotal:pl.reduce((t,x)=>t+x.amt,0), coTotal:co.reduce((t,x)=>t+x.amt,0)};
 }
 function lopModal(id, ym){
   const e = S.emps[id]; if(!e) return; const r = lopDays(id, ym);
@@ -5603,7 +5607,10 @@ function lopModal(id, ym){
   const rows = r.days.map(x => li(x)).join("");
   const L = ledger(id), sect = (h, list, tot, cls, extra) => list.length ? `<div class="lop-sect"><h4>${h}</h4><ul class="lop-list">${list.map(x => li(x, cls)).join("")}</ul><div class="lop-total"><span>Total${extra||""}</span><b>${fmt(tot)} day${tot === 1 ? "" : "s"}</b></div></div>` : "";
   const plS = sect("Paid leave used", r.pl, r.plTotal, "pl", ` · balance now ${fmt(L.balance)} day${L.balance === 1 ? "" : "s"}`), coS = sect("Comp offs used", r.co, r.coTotal, "pl");
-  const late = r.lateLop ? `<li class="lop-row"><span class="lop-date"><b>${r.lates}</b><small>days</small></span><span class="lop-why">Late or short-hours days (every 3 = ½ day)</span><span class="lop-amt">${fmt(r.lateLop)} day</span></li>` : "";
+  const canEx = canEditView("payroll") && S.sal && !runFinal(ym);
+  const exBtn = canEx && (r.lateLop || r.lateWaived) ? `<button type="button" class="btn small ${r.lateWaived ? "" : "primary"} lop-ex" data-act="late-excuse" data-id="${id}" data-ym="${ym}" data-on="${r.lateWaived ? 0 : 1}">${r.lateWaived ? "Undo excuse" : "Excuse this deduction"}</button>` : "";
+  const late = r.lateLop ? `<li class="lop-row"><span class="lop-date"><b>${r.lates}</b><small>days</small></span><span class="lop-why">Late or short-hours days (every 3 = ½ day)${exBtn}</span><span class="lop-amt">${fmt(r.lateLop)} day</span></li>`
+    : r.lateWaived ? `<li class="lop-row lop-waived"><span class="lop-date"><b>${r.lates}</b><small>days</small></span><span class="lop-why">Late or short-hours days · <b>excused by payroll</b>${exBtn}</span><span class="lop-amt">0 day</span></li>` : "";
   $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><div class="modal sm lop-modal" role="dialog" aria-modal="true" aria-labelledby="lopT"><header><div><h3 id="lopT" style="margin:0">${esc(e.name)}</h3><small class="note">Leave and loss of pay · ${monthName(ym)}${ym === today.slice(0,7) ? " so far" : ""}</small></div><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
     <div class="body"><div class="lop-sect"><h4>Loss of pay</h4>${rows || late ? `<ul class="lop-list">${rows}${late}</ul><div class="lop-total"><span>Total</span><b>${fmt(r.total)} day${r.total === 1 ? "" : "s"}</b></div>` : `<p class="empty">No loss of pay days in ${monthName(ym)}.</p>`}</div>${plS}${coS}${!r.pl.length ? `<p class="note lop-bal">No paid leave used in ${monthName(ym)} · ${fmt(L.balance)} day${L.balance === 1 ? "" : "s"} left</p>` : ""}</div></div>`;
 }
@@ -5762,7 +5769,7 @@ async function finalizeRun(btn){
   if(!finalArmed){ finalArmed = true; btn.textContent = "Click again to lock " + monthName(ym); setTimeout(()=>{ finalArmed=false; render(); }, 4000); return; }
   finalArmed = false; btn.disabled = true;
   const rows = {}; payList(ym).forEach(({e,p}) => { rows[e.id] = {...p, name:e.name, code:e.code, dept:e.dept, designation:e.designation||""}; });
-  try{ await db.collection("data/hr/payruns").doc(ym).set({month:ym, status:"final", rows, finalizedAt:new Date().toISOString(), by:myId});
+  try{ await db.collection("data/hr/payruns").doc(ym).set({month:ym, status:"final", rows, ...(S.runs[ym]?.excuse ? {excuse:S.runs[ym].excuse} : {}), finalizedAt:new Date().toISOString(), by:myId});
     await db.batch(Object.entries(rows).map(([id, r]) => { const e = S.emps[id] || {}; return {op:"set", path:`payslips/${id}_${ym}`, data:{...r, empId:id, ym, joined:e.joined||"", location:e.location||"", payDate:payDue(ym), publishedAt:new Date().toISOString()}}; }));
     toast(`${monthName(ym)} payroll finalized · payslips published`); }catch(e){ fail(e); render(); }
 }
@@ -6026,6 +6033,14 @@ document.addEventListener("click", async ev => {
   else if(a==="att-clear"){ UI.attDate=""; render(); }
   else if(a==="hol-prev"||a==="hol-next"){ UI.holYear = String(+(UI.holYear||today.slice(0,4)) + (a==="hol-prev"?-1:1)); render(); }
   else if(a==="hol-add") addHoliday();
+  else if(a==="late-excuse"){ const id = t.dataset.id, ym = t.dataset.ym, on = t.dataset.on==="1", name = S.emps[id]?.name || "";
+    if(runFinal(ym)){ toast("This month is finalized. Reopen payroll to change it."); return; }
+    t.disabled = true;
+    try{ await mergeWrite("run/"+ym, db.collection("data/hr/payruns").doc(ym), {excuse:{[id]: on ? {by:myId, at:new Date().toISOString()} : false}}, {month:ym, status:"open"});
+      S.runs[ym] = deepMerge(S.runs[ym] || {}, {excuse:{[id]: on ? {by:myId} : false}}); render();
+      toast(on ? `Late / short-hours deduction excused for ${name}` : `Deduction applies again for ${name}`);
+      if(t.dataset.from==="slip") slipDrawer(id); else lopModal(id, ym);
+    }catch(err){ t.disabled = false; fail(err); } }
   else if(a==="icon-done"){ try{ localStorage.setItem(ICON_KEY,"1"); }catch(_){} render(); }
   else if(a==="icon-copy"){ const u = location.origin + location.pathname.replace(/index\.html$/,""); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("App link copied"), () => toast(u)); }
   else if(a==="lv-mprev"||a==="lv-mnext"){ const n = shiftYm(UI.lvMonth||today.slice(0,7), a==="lv-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.lvMonth=n; render(); } }
@@ -6706,7 +6721,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261206082209";
+window.APP_VERSION = "20261206111001";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
