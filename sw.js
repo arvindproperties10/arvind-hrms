@@ -1,8 +1,8 @@
 // Service worker: lets the HRMS install as an app and open quickly.
 // Always asks GitHub for the latest files first (bypassing the browser's 10-minute cache), and falls back to the
 // saved copy only when the phone is offline.
-const CACHE = "ap-hrms-v7";
-const SHELL = ["./", "./index.html", "./fb.js", "./manifest.webmanifest", "./icons/sp26-icon-192.png", "./icons/sp26-icon-512.png"];
+const CACHE = "ap-hrms-v8";
+const SHELL = ["./", "./index.html", "./fb.js", "./manifest.webmanifest", "./icons/sp26-icon-192.png", "./icons/sp26-icon-512.png", "./icons/sp26-icon-maskable-512.png", "./icons/sp26-apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

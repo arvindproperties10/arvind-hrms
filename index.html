@@ -3080,6 +3080,10 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
   .att-cards .cicard > .cc-seg{grid-column:1/-1!important;grid-row:auto!important;justify-self:stretch!important;width:auto!important;margin:4px 0 2px 41px!important;display:flex!important}
   .att-cards .cicard > .cc-seg button{flex:1 1 0!important;min-width:0!important}
 }
+.icon-note{display:flex!important;gap:12px;align-items:flex-start!important;text-align:left}
+.icon-note img{border-radius:11px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.icon-note p{margin:3px 0 6px;font-size:13.5px}.icon-note ol{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.45}
+.icon-note .icon-acts{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -4217,8 +4221,20 @@ async function clearRun(btn){
   }catch(e){ console.error(e); btn.disabled = false; btn.textContent = "Download backup and clear"; toast("Clearing stopped partway. Run Preview again to finish."); }
 }
 
+// New 2026 app icon: phones only refresh an installed app's icon on their own schedule (iPhones never do),
+// so installed copies show a one-time card with steps to reinstall. Hidden once dismissed or after a fresh install.
+const ICON_KEY = "icon2026";
+function iconCard(){
+  let done = false; try{ done = localStorage.getItem(ICON_KEY)==="1"; }catch(_){}
+  if(done || !document.documentElement.classList.contains("is-standalone")) return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints > 1);
+  const steps = ios
+    ? `<ol><li>Press and hold the app icon → <b>Remove App</b> → <b>Delete from Home Screen</b>.</li><li>Open <b>${location.host}${location.pathname.replace(/index\.html$/,"")}</b> in <b>Safari</b>.</li><li>Tap <b>Share</b> → <b>Add to Home Screen</b> → <b>Add</b>, then sign in again.</li></ol>`
+    : `<ol><li>If Chrome shows <b>"App update available"</b>, tap <b>Update</b>. That's all.</li><li>Otherwise: press and hold the app icon → <b>Uninstall</b> (or App info → Uninstall).</li><li>Open the link in <b>Chrome</b> and tap <b>Install app</b>. You stay signed in.</li></ol>`;
+  return `<div class="banner icon-note"><img src="icons/sp26-icon-192.png" alt="" width="44" height="44"><div><b>The app has a new icon</b><p>If your home-screen icon still shows the old logo, reinstall the app to get the new one. Nothing is lost.</p>${steps}<div class="icon-acts"><button class="btn small" data-act="icon-copy">Copy app link</button><button class="btn small primary" data-act="icon-done">I have the new icon</button></div></div></div>`;
+}
 function banners(){
-  let h = pushCard();
+  let h = iconCard() + pushCard();
   if(hasSample() && isAdmin) h += `<div class="banner"><span><span class="pill sample">Sample</span>&nbsp; The employees marked Sample are example records so you can try every screen. Add your team, then remove them.</span><button class="btn small" data-act="clear-sample">Remove sample data</button></div>`;
   return h;
 }
@@ -6010,6 +6026,8 @@ document.addEventListener("click", async ev => {
   else if(a==="att-clear"){ UI.attDate=""; render(); }
   else if(a==="hol-prev"||a==="hol-next"){ UI.holYear = String(+(UI.holYear||today.slice(0,4)) + (a==="hol-prev"?-1:1)); render(); }
   else if(a==="hol-add") addHoliday();
+  else if(a==="icon-done"){ try{ localStorage.setItem(ICON_KEY,"1"); }catch(_){} render(); }
+  else if(a==="icon-copy"){ const u = location.origin + location.pathname.replace(/index\.html$/,""); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("App link copied"), () => toast(u)); }
   else if(a==="lv-mprev"||a==="lv-mnext"){ const n = shiftYm(UI.lvMonth||today.slice(0,7), a==="lv-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.lvMonth=n; render(); } }
   else if(a==="pay-mprev"||a==="pay-mnext"){ const n = shiftYm(UI.payMonth||today.slice(0,7), a==="pay-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.payMonth=n; render(); } }
   else if(a==="inc-mprev"||a==="inc-mnext"){ const n = shiftYm(UI.incMonth||today.slice(0,7), a==="inc-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.incMonth=n; UI.incDraft={}; closeDrawer(); render(); } }
@@ -6221,7 +6239,7 @@ if("serviceWorker" in navigator){
   const standalone = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
   html.classList.toggle("is-standalone", !!standalone());
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; html.classList.add("can-install"); });
-  addEventListener("appinstalled", () => { deferred = null; html.classList.remove("can-install"); closeSheet(); note("Installed. Open it from your home screen as “SP HRMS”."); });
+  addEventListener("appinstalled", () => { try{ localStorage.setItem("icon2026","1"); }catch(_){} deferred = null; html.classList.remove("can-install"); closeSheet(); note("Installed. Open it from your home screen as “SP HRMS”."); });
 
   function note(msg){ const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
   function kind(){
@@ -6688,7 +6706,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261205112502";
+window.APP_VERSION = "20261206082209";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
