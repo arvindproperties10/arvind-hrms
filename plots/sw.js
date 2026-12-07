@@ -1,5 +1,5 @@
 // Plot Register: always try the network first so updates show at once; fall back to the saved copy offline.
-const CACHE = "sp-plots-v2";
+const CACHE = "sp-plots-v3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/pr-icon-192.png", "./icons/pr-icon-512.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sp-plots-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
