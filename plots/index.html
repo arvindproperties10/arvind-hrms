@@ -1193,8 +1193,16 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   const gate = () => document.getElementById("prGate");
   function showGate(msg){ const g = gate(); if(!g) return; g.hidden = false; document.getElementById("prMsg").textContent = msg || ""; const b = document.getElementById("prGo"); if(b) b.disabled = false; }
   function hideGate(){ const g = gate(); if(g) g.hidden = true; }
+  // Opened before on this phone: show the start screen straight away with the saved access, while Firebase
+  // confirms the sign-in in the background (it reloads if the person was signed out or changed).
+  let OPT = null;
+  try{ const lu = localStorage.getItem("pr-last"), c = lu && JSON.parse(localStorage.getItem("pr-me-" + lu) || "null"); if(c && lvOf(c) !== "none"){ OPT = lu; UID = lu; ME = c; } }catch(_){}
+  if(OPT){ wasIn = true; hideGate(); document.body.classList.toggle("pr-owner", LV() === "admin"); document.body.classList.toggle("pr-viewonly", LV() === "view");
+    const so = document.getElementById("prOut"); if(so){ so.hidden = false; so.title = "Signed in as " + (ME.name || ""); } authResolve(); }
   fbReady.then(FB => FB.onAuth(async u => {
-    if(!u){ if(wasIn) location.reload(); else showGate(""); return; }
+    if(!u){ if(wasIn){ try{ localStorage.removeItem("pr-last"); }catch(_){} location.reload(); } else showGate(""); return; }
+    if(OPT && u.uid !== OPT){ try{ localStorage.setItem("pr-last", u.uid); }catch(_){} location.reload(); return; }
+    try{ localStorage.setItem("pr-last", u.uid); }catch(_){}
     UID = u.uid;
     // use the access saved on this phone at the last visit so the register opens at once; check the server copy right after
     const KEY = "pr-me-" + u.uid, keep = d => d ? {name:d.name||"", role:d.role, active:d.active, pending:d.pending||null, noPlots:!!d.noPlots, plotAccess:d.plotAccess||null} : null;
@@ -1212,7 +1220,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
     try{ await FB.db.collection("pr_people").doc(u.uid).set({name: ME.name || "", at: new Date().toISOString()}); }catch(e){}
   }));
   document.addEventListener("click", async e => {
-    if(e.target.closest("#prOut")){ const FB = await fbReady; try{ localStorage.removeItem("pr-me-" + UID); localStorage.setItem("pr-clear", "1"); }catch(_){} await FB.logout(); location.reload(); }
+    if(e.target.closest("#prOut")){ const FB = await fbReady; try{ localStorage.removeItem("pr-me-" + UID); localStorage.removeItem("pr-last"); localStorage.setItem("pr-clear", "1"); }catch(_){} await FB.logout(); location.reload(); }
     if(e.target.closest("#prEye")){ const p = document.getElementById("prPw"); p.type = p.type === "password" ? "text" : "password"; }
   });
   document.addEventListener("submit", async e => {
