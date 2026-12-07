@@ -3134,22 +3134,33 @@ body.in-hub .rail,body.in-hub .tabbar,body.in-hub .navscrim{display:none!importa
 body.in-hub main{max-width:1180px;width:100%;margin-inline:auto}
 body.in-hub .mtop .mt-burger{visibility:hidden}
 body.hub-home main{max-width:640px}
-.hub{display:flex;flex-direction:column;align-items:center;text-align:center;padding:5vh 4px 30px}
-.hub-logo{height:58px;width:auto;margin-bottom:22px}
-.hub h1{margin:0;font-size:28px;letter-spacing:-.02em}.hub-sub{margin:6px 0 24px;color:var(--muted)}
-.hub-cards{display:flex;flex-direction:column;gap:14px;width:100%}
-.hub-card{display:flex;align-items:center;gap:16px;padding:18px 18px;border-radius:22px;text-decoration:none;color:inherit;text-align:left;background:var(--glass,var(--surface));border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
+.hub{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;flex:1 0 auto;padding:12px 4px 24px}
+body.hub-home main{padding-block:16px}
+.hub-logo{height:56px;width:auto;margin-bottom:26px}
+.hub h1{margin:0;font-size:30px;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}.hub-sub{margin:8px 0 26px;color:var(--muted);font-size:15px}
+.hub-cards{display:flex;flex-direction:column;gap:12px;width:100%}
+.hub-card{display:grid;grid-template-columns:52px minmax(0,1fr) 16px;align-items:center;gap:16px;min-height:88px;padding:16px 18px 16px 16px;border-radius:22px;text-decoration:none;color:inherit;text-align:left;background:var(--glass,var(--surface));border:1px solid var(--glass-edge,var(--line));box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
 .hub-card:hover{transform:translateY(-2px)}.hub-card:active{transform:scale(.99)}
-.hub-ic{flex:none;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;color:#fff}.hub-ic svg{width:28px;height:28px}
+.hub-card:focus-visible{outline:2px solid #2b7cff;outline-offset:2px}
+.hub-ic{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px rgba(0,0,0,.12)}.hub-ic svg{width:27px;height:27px}
 .c-hr .hub-ic{background:linear-gradient(160deg,#3b8bff,#0a5be0)}.c-pl .hub-ic{background:linear-gradient(160deg,#21b77a,#0b7d50)}.c-ac .hub-ic{background:linear-gradient(160deg,#ffb020,#e07a00)}
-.hub-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.hub-t b{font-size:18px}.hub-t small{color:var(--muted);font-size:13px;line-height:1.35}
-.hub-badge{align-self:flex-start;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(0,113,227,.1);color:#0a5be0;margin-top:3px}
-.hub-go{font-size:28px;color:var(--muted);line-height:1}
-.hub-foot{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-top:28px;font-size:13px;color:var(--muted)}
-.hub-foot .linkbtn{background:none;border:0;padding:0;font:inherit;color:#0a5be0;cursor:pointer;font-weight:600}
-body.dark .hub-badge{background:rgba(140,200,255,.12);color:#8cc8ff}body.dark .hub-foot .linkbtn{color:#8cc8ff}
+.hub-t{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hub-t b{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:17px;line-height:1.25}
+.hub-t small{color:var(--muted);font-size:13px;line-height:1.4}
+.hub-badge{font-style:normal;font-size:11px;font-weight:700;line-height:1;padding:4px 8px;border-radius:99px;background:rgba(0,113,227,.1);color:#0a5be0;letter-spacing:.01em}
+.c-ac .hub-badge{background:rgba(224,122,0,.12);color:#b45f00}
+.hub-go{display:grid;place-items:center;font-size:26px;line-height:1;color:var(--muted);transition:transform .15s}.hub-card:hover .hub-go{transform:translateX(3px)}
+.hub-foot{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:28px;font-size:13px;color:var(--muted)}
+.hub-me{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:inherit}.hub-me small{font-weight:400;color:var(--muted)}.hub-me small::before{content:"·";margin-right:8px}
+.hub-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.hub-foot .linkbtn{background:var(--glass,var(--surface));border:1px solid var(--glass-edge,var(--line));border-radius:99px;padding:7px 14px;font:inherit;font-size:13px;color:#0a5be0;cursor:pointer;font-weight:600}
+.hub-foot .linkbtn:hover{background:rgba(0,113,227,.08)}
+body.dark .hub-badge{background:rgba(140,200,255,.12);color:#8cc8ff}body.dark .c-ac .hub-badge{background:rgba(255,176,32,.14);color:#ffc14d}body.dark .hub-foot .linkbtn{color:#8cc8ff}
+body.dark .hub-card{background:linear-gradient(180deg,rgba(38,41,50,.82),rgba(22,24,30,.78));border-color:rgba(255,255,255,.1)}
+body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 .appsw .sw-home{display:inline-flex;align-items:center;justify-content:center;gap:4px}.appsw .sw-home svg{width:14px;height:14px}.appsw a[hidden]{display:none}
-@media (max-width:760px){.hub{padding-top:2vh}.hub-logo{display:none}.hub h1{font-size:24px}}
+@media (max-width:760px){.hub{justify-content:flex-start;padding-top:4px}.hub-acts{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:340px}.hub-foot .linkbtn{padding:9px 10px}.hub-logo{display:none}.hub h1{font-size:25px}.hub-sub{margin-bottom:20px}}
+@media (max-width:360px){.hub h1{font-size:22px}.hub-card{grid-template-columns:44px minmax(0,1fr) 12px;gap:12px;padding:14px 14px 14px 12px}.hub-ic{width:44px;height:44px;border-radius:13px}.hub-ic svg{width:23px;height:23px}.hub-t b{font-size:16px}.hub-t small{font-size:12.5px}.hub-foot .linkbtn{padding:6px 11px}}
 </style>
 </head>
 <body>
@@ -3980,13 +3991,13 @@ function homeView(){
   const logo = document.querySelector(document.body.classList.contains("dark") ? ".logo-dark" : ".logo-full:not(.logo-dark)");
   const hrDesc = isStaffU() ? (isOwnerV ? "Employees, attendance, leave, payroll and incentives" : SECTIONS.filter(([k]) => canSee(k)).map(([,l]) => l).join(" · ")) : "Check in, your attendance, leave and payslips";
   const card = (k) => k==="hrms" ? `<a class="hub-card c-hr" href="#hrms"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5c1.6.8 2.6 2.6 3 5.5"/></svg></span><span class="hub-t"><b>HRMS</b><small>${esc(hrDesc)}</small></span><span class="hub-go" aria-hidden="true">›</span></a>`
-    : k==="plots" ? `<a class="hub-card c-pl" href="plots/"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9.5h18M9.5 3v18M15 9.5V21"/></svg></span><span class="hub-t"><b>Plot Register</b><small>Lakeview, Vistara and Vruksha plot maps, buyers and status</small>${isOwnerV ? "" : `<em class="hub-badge">${PL_BADGE[plotLvl(ME)]||""}</em>`}</span><span class="hub-go" aria-hidden="true">›</span></a>`
-    : `<a class="hub-card c-ac" href="#master"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8l7.5 3v5.5c0 4.8-3.2 8.2-7.5 9.9-4.3-1.7-7.5-5.1-7.5-9.9V5.8z"/><path d="M8.6 12l2.4 2.4 4.4-4.6"/></svg></span><span class="hub-t"><b>Access control</b><small>Who can open what in the HRMS and the Plot Register</small><em class="hub-badge">Administrators</em></span><span class="hub-go" aria-hidden="true">›</span></a>`;
+    : k==="plots" ? `<a class="hub-card c-pl" href="plots/"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9.5h18M9.5 3v18M15 9.5V21"/></svg></span><span class="hub-t"><b>Plot Register${isOwnerV ? "" : `<em class="hub-badge">${PL_BADGE[plotLvl(ME)]||""}</em>`}</b><small>Lakeview, Vistara and Vruksha plot maps, buyers and status</small></span><span class="hub-go" aria-hidden="true">›</span></a>`
+    : `<a class="hub-card c-ac" href="#master"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8l7.5 3v5.5c0 4.8-3.2 8.2-7.5 9.9-4.3-1.7-7.5-5.1-7.5-9.9V5.8z"/><path d="M8.6 12l2.4 2.4 4.4-4.6"/></svg></span><span class="hub-t"><b>Access control<em class="hub-badge">Admins only</em></b><small>Who can open what in the HRMS and the Plot Register</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
   return `<div class="hub">
     <img class="hub-logo" src="${logo?logo.src:""}" alt="Srigandha Properties">
     <h1>${greet}${n?", "+esc(n):""}</h1><p class="hub-sub">Where would you like to go?</p>
     <div class="hub-cards">${ch.map(card).join("")}</div>
-    <div class="hub-foot"><span>${esc(ME.name||"")} · ${esc(roleLabel(ME))}</span><button type="button" class="linkbtn" data-act="hub-theme">${document.body.classList.contains("dark") ? "Light mode" : "Dark mode"}</button><button type="button" class="linkbtn" data-act="pw-open">Password</button><button type="button" class="linkbtn" data-install>Install app</button><button type="button" class="linkbtn" data-act="signout">Sign out</button></div>
+    <div class="hub-foot"><span class="hub-me"><span class="av sm">${esc(initials(ME.name||""))}</span>${esc(ME.name||"")}<small>${esc(roleLabel(ME))}</small></span><span class="hub-acts"><button type="button" class="linkbtn" data-act="hub-theme">${document.body.classList.contains("dark") ? "Light mode" : "Dark mode"}</button><button type="button" class="linkbtn" data-act="pw-open">Password</button><button type="button" class="linkbtn" data-install>Install app</button><button type="button" class="linkbtn" data-act="signout">Sign out</button></span></div>
   </div>`;
 }
 // ---------- master access control (administrators only: who can open what in the HRMS and the Plot Register) ----------
