@@ -1726,11 +1726,12 @@ function openProject(id){
   $("projName").textContent=pr.name;$("projSwitch").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===pr.id));requestAnimationFrame(()=>setTimeout(moveThumb,0));$("projSub").textContent=pr.sub;document.title=pr.name+" · Plot Register";
   $("picker").hidden=true;$("app").hidden=false;document.body.classList.add("app-on");window.scrollTo(0,0);requestAnimationFrame(fitSvg);
   const tok=++OPEN_TOK;$("map").textContent="";$("mapbox").classList.add("pr-loading");
-  requestAnimationFrame(()=>setTimeout(()=>{if(tok!==OPEN_TOK)return;$("mapbox").classList.remove("pr-loading");
+  // draw after the screen has painted (or after 150 ms if the page is in the background, where frames don't run)
+  let ran=false;const go=()=>{if(ran||tok!==OPEN_TOK)return;ran=true;$("mapbox").classList.remove("pr-loading");
   buildMap();applyVB();render();
   if(unsubDet){unsubDet();unsubDet=null}
   if(db&&dbReady){subscribePub();if(canWrite)unsubDet=db.collection(PROJ.details).onSnapshot(snap=>{det={};snap.docs.forEach(d=>det[d.id]=d.data());merge()},()=>{});subscribeExtra()}
-  },0));
+  };requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,150);
 }
 let OPEN_TOK=0;
 function setMode(editor){
