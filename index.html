@@ -3085,6 +3085,21 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
 .icon-note p{margin:3px 0 6px;font-size:13.5px}.icon-note ol{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.45}
 .icon-note .icon-acts{display:flex;gap:8px;flex-wrap:wrap}
 .lop-why .lop-ex{display:block;margin-top:6px}.lop-waived .lop-amt{color:var(--ok,#1a7f37)}.ex-pill{margin-left:4px}
+/* Company numbers */
+.sumstrip.four{grid-template-columns:repeat(4,1fr)}
+.t-num .num-no{font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap}.t-num .num-lbl{display:block;font-size:12px;opacity:.65}
+.num-sum{margin-bottom:12px}.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.filters #numQ{flex:1 1 220px;min-height:38px;border-radius:999px;padding:0 14px}
+.filters .seg{flex-wrap:wrap}
+@media (max-width:760px){
+  .t-num thead{display:none}.t-num,.t-num tbody{display:block}
+  .t-num tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 14px;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
+  html body .t-num td,html body .t-num td *{text-align:left!important}
+  .t-num td{display:block;padding:0!important;border:0!important}
+  .t-num td:nth-child(1){grid-column:1}.t-num td:nth-child(7){grid-column:2;grid-row:1;justify-self:end}
+  .t-num td:nth-child(2){grid-column:1/-1}.t-num td:nth-child(3),.t-num td:nth-child(4),.t-num td:nth-child(5),.t-num td:nth-child(6){grid-column:1/-1;font-size:13px;opacity:.8}
+  .t-num td:nth-child(3):before{content:"Used for: "}.t-num td:nth-child(4):before{content:"Provider: "}.t-num td:nth-child(5):before{content:"Plan: "}.t-num td:nth-child(6):before{content:"Renews: "}
+  .num-sum{grid-template-columns:repeat(2,1fr)!important}
+}
 </style>
 </head>
 <body>
@@ -3095,6 +3110,7 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
       <a href="#checkin" data-v="checkin" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 18s-5.5-5.2-5.5-9.5a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Check in</a>
       <a href="#dashboard" data-v="dashboard" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/><rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/></svg>Overview</a>
       <a href="#employees" data-v="employees" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="7" r="3"/><path d="M2.5 17c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M13 4.5a3 3 0 0 1 0 5M15 12.8c1.4.6 2.3 2 2.6 4.2"/></svg>Employees</a>
+      <a href="#numbers" data-v="numbers" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M8.5 14.5h3"/></svg>Company numbers</a>
       <a href="#attendance" data-v="attendance" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="14" height="13" rx="1.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3M7 12.5l2 2 4-4"/></svg>Attendance</a>
       <a href="#leave" data-v="leave" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16c0-6 4-11 12-12-1 8-6 12-12 12z"/><path d="M4 16l6-6"/></svg>Leave<span class="count" id="pendingCount" hidden></span></a>
       <a href="#payroll" data-v="payroll" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5" width="15" height="10" rx="1.5"/><circle cx="10" cy="10" r="2.2"/><path d="M5 8v4M15 8v4"/></svg>Payroll</a>
@@ -3179,6 +3195,7 @@ function perm(v){
     return (myEmp() || isStaffU()) ? "edit" : "none"; }
   if(isOwnerV) return "edit";
   if(v==="access" || !isStaffU()) return "none";
+  if(v==="numbers") return ME.perms?.employees || "none";   // company SIMs follow the Employees access
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="attendance") return ME.perms?.attendance && ME.perms.attendance !== "none" ? ME.perms.attendance : (ME.perms?.checkins && ME.perms.checkins !== "none" ? "view" : "none");
   return ME.perms?.[v] || "none";
@@ -3193,7 +3210,7 @@ function firstAllowed(){ if(!isStaffU() && myEmp()) return "checkin"; for(const 
 // which section a stored path belongs to, for the in-page write guard
 function pathSection(path){
   if(path.startsWith("data/hr/salaries") || path.startsWith("data/hr/payruns") || path.startsWith("data/hr/config/payroll") || path.startsWith("payslips")) return "payroll";
-  if(path.startsWith("employees") || path.startsWith("directory")) return "employees";
+  if(path.startsWith("employees") || path.startsWith("directory") || path.startsWith("numbers")) return "employees";
   if(path.startsWith("attendance") || path.startsWith("attfix") || path.startsWith("config/app")) return "attendance";
   if(path.startsWith("leaves") || path.startsWith("holidays") || path.startsWith("perms")) return "leave";
   if(path.startsWith("data/hr/incentives") || path.startsWith("data/hr/config/incentive") || path.startsWith("data/hr/registrations") || path.startsWith("myinc")) return "incentives";
@@ -3216,7 +3233,7 @@ function wrapDoc(r){ return {id:r.id, path:r.path, get:()=>r.get(), onSnapshot:(
 function wrapCol(c){ const w = wrapQ(c); w.path = c.path; w.doc = id => wrapDoc(id===undefined ? c.doc() : c.doc(id)); w.add = async d => { const g = deny(c.path); if(g) return g; return wrapDoc(await c.add(d)); }; return w; }
 function guardDb(raw){ return {doc:pp=>wrapDoc(raw.doc(pp)), collection:pp=>wrapCol(raw.collection(pp)),
   batch: ops => { for(const o of ops){ const g = deny(o.path); if(g) return g; } return raw.batch(ops); }, SERVER_TIME: raw.SERVER_TIME}; }
-const S = { emps:{}, sal:{}, att:{}, leaves:{}, runs:{}, inc:{}, cfgDoc:{}, incCfg:{}, reg:{}, ci:{}, slips:{}, myinc:{}, dir:{}, perms:{} };
+const S = { emps:{}, sal:{}, att:{}, leaves:{}, runs:{}, inc:{}, cfgDoc:{}, incCfg:{}, reg:{}, ci:{}, slips:{}, myinc:{}, dir:{}, perms:{}, nums:{} };
 const CFG_DEF = {payDay:5, incDay:20};
 const monthlyPay = s => s ? (+s.pay || ((+s.basic||0)+(+s.hra||0)+(+s.allowance||0))) : 0;
 const cfg = () => { const c = {...CFG_DEF}; for(const k of Object.keys(CFG_DEF)) if(typeof S.cfgDoc[k]==="number") c[k]=S.cfgDoc[k]; return c; };
@@ -3439,6 +3456,7 @@ function subscribe(){
     sub(db.doc("data/hr/config/payroll").onSnapshot(d => { S.cfgDoc = d.exists ? d.data() : {}; render(); }, quiet));
     CI_FROM = shiftYm(today.slice(0,7), -1) + "-01";
     sub(db.collection("checkins").where("date", ">=", CI_FROM).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= CI_FROM) delete S.ci[k]; intoMap(S.ci, s); hideTest(); render(); }, quiet));
+    if(canSee("numbers")) sub(db.collection("numbers").onSnapshot(s => { S.nums = {}; intoMap(S.nums, s); NUMS_LOADED = true; render(); }, e => { NUMS_ERR = e && (e.code||e.message) || "error"; render(); }));
     if(canSee("payroll")){
       sub(db.collection("data/hr/salaries").onSnapshot(s => { S.sal={}; intoMap(S.sal, s); render(); }, quiet));
       sub(db.collection("data/hr/payruns").onSnapshot(s => { S.runs={}; intoMap(S.runs, s); render(); }, quiet));
@@ -4171,7 +4189,7 @@ function attCard(e, d, canMark){
 }
 
 // ---- backup and clearing old records (administrator) ----
-const BK_COLS = ["employees","attendance","attfix","leaves","holidays","checkins","selfies","payslips","myinc","directory","data/hr/salaries","data/hr/payruns","data/hr/incentives","data/hr/registrations","data/hr/config"];
+const BK_COLS = ["numbers","employees","attendance","attfix","leaves","holidays","checkins","selfies","payslips","myinc","directory","data/hr/salaries","data/hr/payruns","data/hr/incentives","data/hr/registrations","data/hr/config"];
 async function backupAll(){
   const out = {_format:"arvind-hrms-migration-1", exportedAt:new Date().toISOString(), collections:{}};
   for(const col of BK_COLS){ const s = await window.FB.db.collection(col).get(); out.collections[col] = {}; s.docs.forEach(d => out.collections[col][d.id] = d.data()); }
@@ -4936,7 +4954,111 @@ function bdayCheck(){
 }
 setInterval(() => { try{ if(ME && Object.keys(S.emps||{}).length) bdayCheck(); }catch(_){} }, 1500);
 
+// ---------- Company numbers: the company's SIM cards / phone numbers, who has each, plan and renewal ----------
+let NUMS_LOADED = false, NUMS_ERR = "";
+const NUM_PROVIDERS = ["Airtel","Jio","Vi","BSNL","Other"];
+const NUM_USES = ["Tele-calling","Sales","WhatsApp Business","Office","Spare","Other"];
+const NUM_STATUS = ["Active","Spare","Inactive","Lost"];
+const numDigits = s => String(s||"").replace(/\D/g,"").replace(/^(91|0)(?=\d{10}$)/,"");
+const numFmt = s => { const d = numDigits(s); return d.length===10 ? `${d.slice(0,5)} ${d.slice(5)}` : (s||""); };
+function numList(){ return Object.entries(S.nums||{}).map(([id,n]) => ({id, ...n})); }
+function numHolder(n){ const e = n.empId && S.emps[n.empId]; return e ? e.name : (n.holder || ""); }
+function numDue(n){ if(!n.renewal || n.status==="Inactive" || n.status==="Lost") return ""; const days = Math.round((parse(n.renewal) - parse(today)) / 864e5);
+  return days < 0 ? `<span class="pill bad">Overdue ${-days}d</span>` : days <= 7 ? `<span class="pill warn">${days===0 ? "Due today" : `Due in ${days}d`}</span>` : ""; }
+function numFiltered(){
+  const q = (UI.numQ||"").toLowerCase().replace(/\s/g,""), st = UI.numSt || "All";
+  return numList().filter(n => (st==="All" || (st==="Due soon" ? !!numDue(n) : (n.status||"Active")===st)) &&
+      (!q || [numDigits(n.number), numHolder(n), n.provider, n.use, n.notes, n.label].join(" ").toLowerCase().replace(/\s/g,"").includes(q)))
+    .sort((a,b) => (!numHolder(a)) - (!numHolder(b)) || numHolder(a).localeCompare(numHolder(b)) || numDigits(a.number).localeCompare(numDigits(b.number)));
+}
+function numbersView(){
+  const all = numList(), list = numFiltered(), cw = canWrite;
+  const act = all.filter(n => (n.status||"Active")==="Active").length, spare = all.filter(n => n.status==="Spare").length, due = all.filter(n => numDue(n)).length;
+  const cost = all.filter(n => (n.status||"Active")!=="Inactive" && n.status!=="Lost").reduce((s,n) => s + (+n.plan||0), 0);
+  const tools = `<button class="btn" data-act="num-pdf">Download PDF</button>${cw ? `<button class="btn" data-act="num-bulk">Add many</button><button class="btn primary" data-act="num-new">Add number</button>` : ""}`;
+  let h = head("Company numbers", `${all.length} number${all.length===1?"":"s"} · who has each SIM, its plan and when it renews`, tools);
+  if(NUMS_ERR) return h + `<div class="banner"><span>Company numbers can't be opened yet. The Firebase security rules need one small update: publish the latest <b>firestore.rules</b> in the Firebase console (Firestore Database → Rules → Publish).</span></div>`;
+  h += `<div class="sumstrip four num-sum"><div><b>${act}</b><span>Active</span></div><div><b>${spare}</b><span>Spare</span></div><div><b>${inr(cost)}</b><span>Plans per month</span></div><div><b>${due}</b><span>Renewals due</span></div></div>`;
+  h += `<div class="filters"><input type="search" id="numQ" placeholder="Search number, name, use…" value="${esc(UI.numQ||"")}" aria-label="Search numbers"><div class="seg">${["All",...NUM_STATUS,"Due soon"].map(s => `<button type="button" data-numst="${s}" aria-pressed="${(UI.numSt||"All")===s}">${s}</button>`).join("")}</div></div>`;
+  if(!NUMS_LOADED) return h + `<p class="empty">Loading…</p>`;
+  if(!all.length) return h + `<div class="panel empty-panel"><p class="empty">No company numbers yet.${cw ? ` Tap <b>Add many</b> to paste all your numbers at once, one per line.` : ""}</p></div>`;
+  return h + `<div class="tablewrap fill stickyhead"><table class="t-num"><thead><tr><th>Number</th><th>With</th><th>Used for</th><th>Provider</th><th class="num">Plan / month</th><th>Renews</th><th>Status</th></tr></thead><tbody>${list.map(n => {
+    const e = n.empId && S.emps[n.empId], st = n.status || "Active";
+    return `<tr class="click" data-num="${n.id}"><td><b class="num-no">${esc(numFmt(n.number))}</b>${n.label ? `<small class="num-lbl">${esc(n.label)}</small>` : ""}</td><td>${e ? who(e, e.designation || e.dept) : (n.holder ? esc(n.holder) : `<span class="note">Not assigned</span>`)}</td><td>${esc(n.use||"")}</td><td>${esc(n.provider||"")}</td><td class="num">${n.plan ? inr(+n.plan) : "—"}</td><td>${n.renewal ? fmtD(n.renewal) : "—"} ${numDue(n)}</td><td><span class="pill ${st==="Active"?"ok":st==="Spare"?"":st==="Lost"?"bad":"warn"}">${st}</span></td></tr>`; }).join("") || `<tr><td colspan="7" class="empty">No numbers match.</td></tr>`}</tbody></table></div>`;
+}
+function numDrawer(id){
+  const n = id ? {...S.nums[id]} : {status:"Active", provider:"Airtel", use:"Tele-calling"};
+  const ro = canWrite ? "" : "disabled";
+  const opt = (arr, v) => arr.map(o => `<option ${o===v?"selected":""}>${o}</option>`).join("");
+  const emps = Object.entries(S.emps).filter(([,e]) => e.status!=="Exited").sort((a,b) => a[1].name.localeCompare(b[1].name));
+  openDrawer(`<header><h3>${id ? "Company number" : "Add company number"}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  <div class="body" id="numForm" data-id="${id||""}">
+    <div class="field"><label for="n_number">Phone number</label><input id="n_number" type="tel" inputmode="tel" value="${esc(n.number||"")}" placeholder="e.g. 98450 12345" ${ro}></div>
+    <div class="field"><label for="n_emp">With (employee)</label><select id="n_emp" ${ro}><option value="">— Not with an employee —</option>${emps.map(([eid,e]) => `<option value="${eid}" ${eid===n.empId?"selected":""}>${esc(e.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="n_holder">Or kept by / location</label><input id="n_holder" value="${esc(n.holder||"")}" placeholder="e.g. Reception desk, Site office" ${ro}></div>
+    <div class="grid2"><div class="field"><label for="n_use">Used for</label><select id="n_use" ${ro}>${opt(NUM_USES, n.use)}</select></div>
+    <div class="field"><label for="n_provider">Provider</label><select id="n_provider" ${ro}>${opt(NUM_PROVIDERS, n.provider)}</select></div></div>
+    <div class="grid2"><div class="field"><label for="n_plan">Plan per month (₹)</label><input id="n_plan" type="number" inputmode="numeric" min="0" value="${esc(n.plan??"")}" ${ro}></div>
+    <div class="field"><label for="n_renewal">Next recharge / bill date</label><input id="n_renewal" type="date" value="${esc(n.renewal||"")}" ${ro}></div></div>
+    <div class="grid2"><div class="field"><label for="n_status">Status</label><select id="n_status" ${ro}>${opt(NUM_STATUS, n.status||"Active")}</select></div>
+    <div class="field"><label for="n_label">Name on the SIM / label</label><input id="n_label" value="${esc(n.label||"")}" placeholder="optional" ${ro}></div></div>
+    <div class="field"><label for="n_notes">Notes</label><textarea id="n_notes" rows="2" ${ro}>${esc(n.notes||"")}</textarea></div>
+    <div id="numMsg"></div>
+  </div>
+  <footer>${id && canWrite ? `<button class="btn danger" data-act="num-del" data-id="${id}">Delete</button>` : ""}<button class="btn" data-act="close">${canWrite?"Cancel":"Close"}</button>${canWrite ? `<button class="btn primary" data-act="num-save">${id ? "Save changes" : "Add number"}</button>` : ""}</footer>`);
+}
+async function numSave(btn){
+  const box = $("#numForm"), id0 = box.dataset.id, v = k => ($("#n_"+k)?.value||"").trim();
+  const d = numDigits(v("number")); const msg = s => $("#numMsg").innerHTML = `<div class="confirm">${esc(s)}</div>`;
+  if(d.length < 6) return msg("Enter the phone number.");
+  const id = id0 || "n" + d;
+  if(!id0 && S.nums?.[id]) return msg("This number is already in the list.");
+  const data = {number:d, empId:v("emp"), holder:v("holder"), use:v("use"), provider:v("provider"), plan:v("plan") ? +v("plan") : null, renewal:v("renewal"), status:v("status"), label:v("label"), notes:v("notes"), updatedAt:new Date().toISOString(), by:myId};
+  btn.disabled = true;
+  try{ await db.collection("numbers").doc(id).set(data); S.nums = {...(S.nums||{}), [id]:data}; closeDrawer(); render(); toast(id0 ? "Number updated" : "Number added"); }
+  catch(e){ btn.disabled = false; fail(e); }
+}
+async function numDelete(btn){
+  const id = btn.dataset.id, before = {...S.nums[id]};
+  if(btn.dataset.armed !== "1"){ btn.dataset.armed = "1"; btn.textContent = "Tap again to delete"; setTimeout(() => { if(btn.isConnected){ btn.dataset.armed = ""; btn.textContent = "Delete"; } }, 4000); return; }
+  btn.disabled = true;
+  try{ await db.collection("numbers").doc(id).delete(); delete S.nums[id]; closeDrawer(); render();
+    undoToast(`${numFmt(before.number)} deleted`, async () => { try{ await db.collection("numbers").doc(id).set(before); toast("Number restored"); }catch(e){ fail(e); } }); }
+  catch(e){ btn.disabled = false; fail(e); }
+}
+function numBulkDrawer(){
+  openDrawer(`<header><h3>Add many numbers</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  <div class="body"><p class="note" style="margin-top:0">Paste one number per line. You can add the person's name after a comma, and the provider after another comma, e.g.<br><code>98450 12345, Chandana, Airtel</code></p>
+  <div class="field"><label for="n_bulk">Numbers</label><textarea id="n_bulk" rows="12" placeholder="98450 12345, Chandana, Airtel&#10;99001 22334, Reception&#10;90080 55667"></textarea></div>
+  <div class="grid2"><div class="field"><label for="n_bprov">Provider if not given</label><select id="n_bprov">${NUM_PROVIDERS.map(o=>`<option>${o}</option>`).join("")}</select></div>
+  <div class="field"><label for="n_buse">Used for</label><select id="n_buse">${NUM_USES.map(o=>`<option>${o}</option>`).join("")}</select></div></div><div id="numMsg"></div></div>
+  <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="num-bulk-save">Add numbers</button></footer>`);
+}
+async function numBulkSave(btn){
+  const lines = ($("#n_bulk").value||"").split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const emps = Object.entries(S.emps).filter(([,e]) => e.status!=="Exited");
+  const findEmp = name => { const q = name.toLowerCase().trim(); if(!q) return null; const hit = emps.filter(([,e]) => e.name.toLowerCase()===q || e.name.toLowerCase().startsWith(q+" ") || e.name.toLowerCase().split(" ")[0]===q); return hit.length===1 ? hit[0][0] : null; };
+  const ops = [], skipped = [], seen = new Set();
+  for(const ln of lines){
+    const [num, who, prov] = ln.split(/[,\t]/).map(s => (s||"").trim()); const d = numDigits(num);
+    if(d.length < 6 || seen.has(d) || S.nums?.["n"+d]){ skipped.push(num); continue; } seen.add(d);
+    const empId = findEmp(who||""); const pv = NUM_PROVIDERS.find(p => p.toLowerCase()===(prov||"").toLowerCase()) || $("#n_bprov").value;
+    ops.push({op:"set", path:"numbers/n"+d, data:{number:d, empId:empId||"", holder:empId ? "" : (who||""), use:$("#n_buse").value, provider:pv, plan:null, renewal:"", status:"Active", label:"", notes:"", updatedAt:new Date().toISOString(), by:myId}});
+  }
+  if(!ops.length){ $("#numMsg").innerHTML = `<div class="confirm">No new numbers found${skipped.length ? ` (${skipped.length} already in the list or not a number)` : ""}.</div>`; return; }
+  btn.disabled = true;
+  try{ for(let i = 0; i < ops.length; i += 400) await db.batch(ops.slice(i, i+400)); closeDrawer(); toast(`${ops.length} number${ops.length===1?"":"s"} added${skipped.length ? ` · ${skipped.length} skipped` : ""}`); }
+  catch(e){ btn.disabled = false; fail(e); }
+}
+async function numPdf(btn){
+  const list = numFiltered();
+  await tablePdf({title:"COMPANY NUMBERS", sub:`${list.length} number${list.length===1?"":"s"} · as on ${fmtD(today)}`, btn,
+    head:["No.","Number","With","Used for","Provider","Plan / month","Renews","Status"], align:["r","l","l","l","l","r","l","l"],
+    rows:list.map((n,i) => [String(i+1), numFmt(n.number), numHolder(n) || "Not assigned", n.use||"", n.provider||"", n.plan ? rs(+n.plan) : "-", n.renewal ? fmtD(n.renewal) : "-", n.status||"Active"]),
+    filename:`srigandha-company-numbers-${today}.pdf`, auto:true, nowrap:[0,1,5,6,7]});
+}
 const VIEWS = {
+numbers(){ return numbersView(); },
 access(){ return accessView(); },
 dashboard(){
   const d = today; const act = realEmps(d);
@@ -6018,6 +6140,8 @@ document.addEventListener("click", async ev => {
   if(t.dataset.leave){ if(!canApprove()) return; t.disabled=true; try{ await db.collection("leaves").doc(t.dataset.leave).update({status:t.dataset.s, decidedOn:today, decidedBy:actorName()}); toast(t.dataset.s==="approved"?"Leave approved":"Leave rejected"); }catch(e){ t.disabled=false; fail(e); } return; }
   if(t.dataset.emp){ empDrawer(t.dataset.emp); return; }
   if(t.dataset.slip){ slipDrawer(t.dataset.slip); return; }
+  if(t.dataset.num){ numDrawer(t.dataset.num); return; }
+  if(t.dataset.numst){ UI.numSt = t.dataset.numst; render(); return; }
   if(t.dataset.lf){ UI.leaveFilter=t.dataset.lf; render(); return; }
   const a = t.dataset.act;
   if(a==="close") closeDrawer();
@@ -6033,6 +6157,12 @@ document.addEventListener("click", async ev => {
   else if(a==="att-clear"){ UI.attDate=""; render(); }
   else if(a==="hol-prev"||a==="hol-next"){ UI.holYear = String(+(UI.holYear||today.slice(0,4)) + (a==="hol-prev"?-1:1)); render(); }
   else if(a==="hol-add") addHoliday();
+  else if(a==="num-new") numDrawer("");
+  else if(a==="num-bulk") numBulkDrawer();
+  else if(a==="num-save") numSave(t);
+  else if(a==="num-bulk-save") numBulkSave(t);
+  else if(a==="num-del") numDelete(t);
+  else if(a==="num-pdf") numPdf(t);
   else if(a==="late-excuse"){ const id = t.dataset.id, ym = t.dataset.ym, on = t.dataset.on==="1", name = S.emps[id]?.name || "";
     if(runFinal(ym)){ toast("This month is finalized. Reopen payroll to change it."); return; }
     t.disabled = true;
@@ -6107,6 +6237,7 @@ document.addEventListener("click", async ev => {
 document.addEventListener("input", ev => {
   const id = ev.target.id;
   if(id==="empQ"){ UI.empQ=ev.target.value; render(); }
+  if(id==="numQ"){ UI.numQ=ev.target.value; render(); }
   if(id==="teamQ"){ UI.teamQ=ev.target.value; render(); }
   if(id==="uQ"){ UI.uQ=ev.target.value; render(); }
   if(id==="mp_date"){ UI.mpDate=ev.target.value; if(UI.mpType==="back"){ UI.mpTime=""; render(); } }
@@ -6721,7 +6852,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261206111001";
+window.APP_VERSION = "20261207073103";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }

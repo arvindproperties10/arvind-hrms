@@ -85,6 +85,11 @@ service cloud.firestore {
       allow read: if isStaff() || (empOk() && id == myEmp());
       allow write: if canEdit('employees');
     }
+    // company phone numbers / SIM cards: same access as the Employees section
+    match /numbers/{id} {
+      allow read: if canRead('employees');
+      allow write: if canEdit('employees');
+    }
     match /directory/{id} {        // work details only (name, role, team, location, company phone)
       allow read: if isStaff() || empOk();
       allow write: if canEdit('employees');
