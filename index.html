@@ -3110,6 +3110,7 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
       <a href="#checkin" data-v="checkin" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 18s-5.5-5.2-5.5-9.5a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Check in</a>
       <a href="#dashboard" data-v="dashboard" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/><rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/></svg>Overview</a>
       <a href="#employees" data-v="employees" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="7" r="3"/><path d="M2.5 17c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M13 4.5a3 3 0 0 1 0 5M15 12.8c1.4.6 2.3 2 2.6 4.2"/></svg>Employees</a>
+      <a href="plots/" data-v="plotreg" class="nav-ext" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="2.5" width="15" height="15" rx="2"/><path d="M2.5 8h15M8 2.5v15M12.5 8v9.5"/></svg>Plot Register</a>
       <a href="#numbers" data-v="numbers" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M8.5 14.5h3"/></svg>Company numbers</a>
       <a href="#attendance" data-v="attendance" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="14" height="13" rx="1.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3M7 12.5l2 2 4-4"/></svg>Attendance</a>
       <a href="#leave" data-v="leave" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16c0-6 4-11 12-12-1 8-6 12-12 12z"/><path d="M4 16l6-6"/></svg>Leave<span class="count" id="pendingCount" hidden></span></a>
@@ -3191,6 +3192,7 @@ function perm(v){
   if(v==="myinc") return "none";   // incentives show on the Pay screen and payslip instead
   if(SELF_VIEWS.includes(v)) return myEmp() ? "edit" : "none";
   if(v==="selftest") return "edit";
+  if(v==="plotreg") return (isStaffU() || myEmp()) ? "edit" : "none";   // separate page in plots/, any active login
   if(v==="team"){ if(isOwnerV || (isStaffU() && (ME.perms?.employees || "none") !== "none")) return "none";   // Employees already shows phone and birthday
     return (myEmp() || isStaffU()) ? "edit" : "none"; }
   if(isOwnerV) return "edit";
@@ -6852,7 +6854,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261207073103";
+window.APP_VERSION = "20261207100130";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
