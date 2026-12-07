@@ -3911,7 +3911,7 @@ async function doSetup(){
     const c = e && e.code || "";
     err(c==="auth/email-already-in-use" ? "That email already has an account. Go back and sign in with it." : c==="auth/invalid-email" ? "That email doesn't look right." : c==="auth/weak-password" ? "Choose a stronger password." : c==="auth/operation-not-allowed" ? "Email sign-in is switched off in Firebase." : "Couldn't finish set-up. Check that the security rules are published, then try again."); }
 }
-function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); try{ Object.keys(localStorage).filter(k => k.startsWith("pr-me-")).forEach(k => localStorage.removeItem(k)); }catch(_){} window.FB?.clearCache?.(); }   // also removes the Plot Register copy saved on this phone
+function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); try{ Object.keys(localStorage).filter(k => k.startsWith("pr-me-") || k.startsWith("pr-snap-") || k === "pr-last").forEach(k => localStorage.removeItem(k)); }catch(_){} window.FB?.clearCache?.(); }   // also removes the Plot Register copy saved on this phone
 function pwDrawer(){
   openDrawer(`<header><h3>Change password</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body"><div class="field"><label for="cp_cur">Current password</label><input id="cp_cur" type="password" autocomplete="current-password"></div>

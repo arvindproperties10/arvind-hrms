@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><script>window.FB_OPTS={cache:true};try{if(localStorage.getItem("pr-clear")){localStorage.removeItem("pr-clear");indexedDB.deleteDatabase("firestore/[DEFAULT]/arvind-hrms/main")}}catch(e){}</script>
+<!doctype html><html lang="en"><head><script>window.FB_OPTS={cache:false};addEventListener("fb-ready",function(){performance.mark("pr-fb-ready")});try{if(localStorage.getItem("pr-clear")){localStorage.removeItem("pr-clear");indexedDB.deleteDatabase("firestore/[DEFAULT]/arvind-hrms/main")}}catch(e){}</script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
 <link rel="modulepreload" href="../fb.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <title>Srigandha · Plot Register</title>
@@ -1152,15 +1152,23 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   let ME = null, UID = null, authResolve, wasIn = false;
   // access level set by an administrator in the HRMS (Access control): none · view · edit · admin
   const lvOf = m => !m || m.active === false || m.pending ? "none" : m.role === "owner" ? "admin" : (m.plotAccess || (m.noPlots ? "none" : "edit"));
-  const LV = (m) => lvOf(m === undefined ? ME : m); const authed = new Promise(r => authResolve = r);
+  const LV = (m) => lvOf(m === undefined ? ME : m); const authed = new Promise(r => authResolve = r); authed.then(() => performance.mark("pr-authed"));
   window.PR = {me: () => ME, uid: () => UID, fb: fbReady};
   const pfx = p => { const s = String(p).split("/").filter(Boolean); s[0] = "pr_" + s[0]; return s.join("/"); };
   // One live listener per collection, kept open for the visit: going back to the start screen and opening a
   // project again (or switching projects) shows its data at once instead of downloading everything again.
   const LIVE = {};
+  // The last copy of each list is also kept on this phone, so a project shows its plots the moment it opens,
+  // even before Firebase has finished starting up; the live copy replaces it a moment later.
+  const SNAP = "pr-snap-";
+  const fakeSnap = docs => ({ docs: docs.map(([id, d]) => ({id, exists: true, data: () => structuredClone(d)})), size: docs.length, saved: true });
+  function loadSnap(path){ try{ const o = JSON.parse(localStorage.getItem(SNAP + path) || "null"); return o && o.uid === UID && Array.isArray(o.docs) ? fakeSnap(o.docs) : null; }catch(_){ return null; } }
+  const saveQ = {};
+  function saveSnap(path, s){ clearTimeout(saveQ[path]); saveQ[path] = setTimeout(() => { const run = () => { try{ localStorage.setItem(SNAP + path, JSON.stringify({uid: UID, t: Date.now(), docs: s.docs.map(d => [d.id, d.data()])})); }catch(_){ try{ localStorage.removeItem(SNAP + path); }catch(__){} } };
+    (window.requestIdleCallback || setTimeout)(run, {timeout: 4000}); }, 1500); }
   function live(path, col){ let L = LIVE[path];
-    if(!L){ L = LIVE[path] = {cbs:new Set(), errs:new Set(), last:null};
-      L.unsub = col.onSnapshot(s => { L.last = s; L.cbs.forEach(cb => { try{ cb(s); }catch(e){ console.error(e); } }); },
+    if(!L){ L = LIVE[path] = {cbs:new Set(), errs:new Set(), last:loadSnap(path)};
+      L.unsub = col.onSnapshot(s => { if(!L.live){ L.live = 1; performance.mark("pr-live:" + path); } L.last = s; saveSnap(path, s); L.cbs.forEach(cb => { try{ cb(s); }catch(e){ console.error(e); } }); },
         e => { delete LIVE[path]; L.errs.forEach(f => { try{ f(e); }catch(_){} }); }); }
     return (cb, err) => { L.cbs.add(cb); if(err) L.errs.add(err); if(L.last){ const s = L.last; queueMicrotask(() => { if(L.cbs.has(cb) && L.last === s) cb(s); }); }
       return () => { L.cbs.delete(cb); if(err) L.errs.delete(err); }; }; }
@@ -1213,14 +1221,14 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
         const was = ME; ME = f; if(!f || LV() !== lvOf(was) || f.role !== was.role){ if(LV() === "none") try{ localStorage.setItem("pr-clear", "1"); }catch(_){} location.reload(); } }).catch(() => {});
     } else { try{ ME = await fresh; }catch(e){ ME = null; } try{ if(ME) localStorage.setItem(KEY, JSON.stringify(ME)); }catch(_){} }
     if(!ME || ME.active === false || ME.pending){ showGate("This login doesn't have access yet. Ask the administrator to switch it on in the HRMS (Users & access)."); try{ await FB.logout(); }catch(e){} return; }
-    if(LV() === "none"){ try{ localStorage.removeItem("pr-me-" + u.uid); localStorage.setItem("pr-clear", "1"); }catch(_){} showGate(""); const f = document.getElementById("prForm"); if(f) f.innerHTML = `<img class="pr-logo" alt="" src="icons/pr-icon-192.png" width="64" height="64"><h2>Plot Register</h2><p class="pr-sub" style="margin-bottom:12px">Your login doesn't have access to the Plot Register. Ask the administrator if you need it.</p><a class="pr-go" href="../#home" style="text-align:center;text-decoration:none">Back to Home</a>`; return; }
+    if(LV() === "none"){ try{ localStorage.removeItem("pr-me-" + u.uid); localStorage.setItem("pr-clear", "1"); Object.keys(localStorage).filter(k => k.startsWith("pr-snap-")).forEach(k => localStorage.removeItem(k)); }catch(_){} showGate(""); const f = document.getElementById("prForm"); if(f) f.innerHTML = `<img class="pr-logo" alt="" src="icons/pr-icon-192.png" width="64" height="64"><h2>Plot Register</h2><p class="pr-sub" style="margin-bottom:12px">Your login doesn't have access to the Plot Register. Ask the administrator if you need it.</p><a class="pr-go" href="../#home" style="text-align:center;text-decoration:none">Back to Home</a>`; return; }
     wasIn = true; hideGate(); document.body.classList.toggle("pr-owner", LV() === "admin"); document.body.classList.toggle("pr-viewonly", LV() === "view");
     const so = document.getElementById("prOut"); if(so){ so.hidden = false; so.title = "Signed in as " + (ME.name || ""); }
     authResolve();
     try{ await FB.db.collection("pr_people").doc(u.uid).set({name: ME.name || "", at: new Date().toISOString()}); }catch(e){}
   }));
   document.addEventListener("click", async e => {
-    if(e.target.closest("#prOut")){ const FB = await fbReady; try{ localStorage.removeItem("pr-me-" + UID); localStorage.removeItem("pr-last"); localStorage.setItem("pr-clear", "1"); }catch(_){} await FB.logout(); location.reload(); }
+    if(e.target.closest("#prOut")){ const FB = await fbReady; try{ localStorage.removeItem("pr-me-" + UID); localStorage.removeItem("pr-last"); localStorage.setItem("pr-clear", "1"); Object.keys(localStorage).filter(k => k.startsWith("pr-snap-")).forEach(k => localStorage.removeItem(k)); }catch(_){} await FB.logout(); location.reload(); }
     if(e.target.closest("#prEye")){ const p = document.getElementById("prPw"); p.type = p.type === "password" ? "text" : "password"; }
   });
   document.addEventListener("submit", async e => {
