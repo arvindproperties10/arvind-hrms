@@ -3110,6 +3110,24 @@ body.dark .appsw{background:rgba(140,200,255,.08);border-color:rgba(140,200,255,
 .mt-sw svg{width:15px;height:15px}.mt-sw[hidden]{display:none!important}
 @media (max-width:760px){.mt-sw:not([hidden]){display:inline-flex}.mtop:has(.mt-sw:not([hidden])) .mt-spacer{display:none}}
 body.dark .mt-sw{color:#8cc8ff;background:rgba(140,200,255,.1);border-color:rgba(140,200,255,.2)}
+/* Access control (administrators) */
+.mc-help{padding:12px 16px}.mc-help summary{cursor:pointer;font-weight:700}
+.mc-legend{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px}.mc-legend h3{margin:0 0 6px;font-size:14px}.mc-legend p{margin:0 0 6px;font-size:13px;color:var(--muted)}.mc-legend p b{color:var(--ink,inherit)}
+.mc-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 8px}.mc-bar .teamsearch{flex:1;min-width:180px;margin:0}.mc-bar .teamsearch input{width:100%}
+.mc-bulk{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:13px;color:var(--muted)}
+.t-mc td{vertical-align:middle}.t-mc select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit;max-width:100%}
+.t-mc tr.mc-off td{opacity:.55}.t-mc tr.mc-off td:last-child{opacity:1}
+.mc-sum{font-size:12.5px;color:var(--muted)}.mc-fixed{font-weight:700;font-size:13px}
+.mc-secs{display:flex;flex-wrap:wrap;gap:4px 6px;max-width:440px}.mc-sec{display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:2px 2px 2px 7px}
+.mc-sec select{border:0!important;padding:3px 4px!important;font-size:12px!important;background:transparent!important}.mc-sec.none{opacity:.6}.mc-sec.edit{border-color:rgba(43,124,255,.5)}
+.mc-pl.pl-none{color:#c0392b}.mc-pl.pl-view{color:#b7791f}.mc-pl.pl-admin,.pl-admin{color:#2b6cff;font-weight:700}
+.mc-sw{width:44px;height:26px}.mc-sw .knob{width:20px;height:20px}.mc-sw[aria-checked="true"] .knob{transform:translateX(18px)}
+@media (max-width:760px){.mc-legend{grid-template-columns:1fr}
+ .t-mc thead{display:none}.t-mc,.t-mc tbody,.t-mc tr,.t-mc td{display:block;width:100%}.t-mc tr{padding:10px 12px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 10px}
+ .t-mc td{padding:0!important;border:0!important;text-align:left!important}.t-mc td:nth-child(2),.t-mc td:nth-child(4){display:flex;align-items:center;gap:6px}.t-mc td:nth-child(2) select,.t-mc td:nth-child(4) select{flex:1}
+ .mc-bar .seg{max-width:100%;overflow-x:auto}.mc-bar .seg button{white-space:nowrap}.t-mc td:nth-child(1){grid-column:1}.t-mc td:nth-child(5){grid-column:2;grid-row:1;align-self:center}
+ .t-mc td:nth-child(2),.t-mc td:nth-child(3),.t-mc td:nth-child(4){grid-column:1/-1}
+ .t-mc td,.t-mc td *{text-align:left!important}.t-mc td:nth-child(2)::before{content:"HRMS";font-size:12px;color:var(--muted);min-width:84px}.t-mc td:nth-child(4)::before{content:"Plot Register";font-size:12px;color:var(--muted);min-width:84px}}
 </style>
 </head>
 <body>
@@ -3133,6 +3151,7 @@ body.dark .mt-sw{color:#8cc8ff;background:rgba(140,200,255,.1);border-color:rgba
       <a href="#myslips" data-v="myslips" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 2.5h7l3 3v12H5z"/><path d="M8 9h4M8 12h4"/></svg>My payslips</a>
       <a href="#team" data-v="team" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="7" r="3"/><path d="M2.5 17c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M13 4.5a3 3 0 0 1 0 5M15 12.8c1.4.6 2.3 2 2.6 4.2"/></svg>Team directory</a>
       <a href="#myinc" data-v="myinc" hidden style="display:none"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15l4.5-4.5 3 3L17 7"/><path d="M12.5 7H17v4.5"/></svg>My incentives</a>
+      <a href="#master" data-v="master" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2.5l6 2.5v4.5c0 4-2.6 6.8-6 8-3.4-1.2-6-4-6-8V5z"/><path d="M7.3 10l2 2 3.6-3.8"/></svg>Access control</a>
       <a href="#access" data-v="access" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/><circle cx="10" cy="13" r="1.2" fill="currentColor"/></svg>Users &amp; access</a>
     </nav>
     <div class="sessbox" id="sessbox" hidden></div>
@@ -3202,11 +3221,11 @@ function perm(v){
   if(v==="myinc") return "none";   // incentives show on the Pay screen and payslip instead
   if(SELF_VIEWS.includes(v)) return myEmp() ? "edit" : "none";
   if(v==="selftest") return "edit";
-  if(v==="plotreg") return (isOwnerV || ((isStaffU() || myEmp()) && !ME.noPlots)) ? "edit" : "none";   // administrators can hide it per login   // separate page in plots/, any active login
+  if(v==="plotreg") return (isOwnerV || ((isStaffU() || myEmp()) && plotLvl(ME)!=="none")) ? "edit" : "none";   // set per login in Access control (none / view / edit / admin); separate page in plots/
   if(v==="team"){ if(isOwnerV || (isStaffU() && (ME.perms?.employees || "none") !== "none")) return "none";   // Employees already shows phone and birthday
     return (myEmp() || isStaffU()) ? "edit" : "none"; }
   if(isOwnerV) return "edit";
-  if(v==="access" || !isStaffU()) return "none";
+  if(v==="access" || v==="master" || !isStaffU()) return "none";
   if(v==="numbers") return ME.perms?.employees || "none";   // company SIMs follow the Employees access
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="attendance") return ME.perms?.attendance && ME.perms.attendance !== "none" ? ME.perms.attendance : (ME.perms?.checkins && ME.perms.checkins !== "none" ? "view" : "none");
@@ -3883,7 +3902,7 @@ function accessView(){
   const withLogin = new Set(list.map(u => u.empId).filter(Boolean));
   const missing = activeEmps().filter(e => !withLogin.has(e.id));
   const empOpts = sel => `<option value="">Not an employee</option>` + empList().filter(e => e.status!=="Exited").map(e => `<option value="${e.id}" ${sel===e.id?"selected":""} ${withLogin.has(e.id) && e.id!==sel ? "disabled" : ""}>${esc(e.name)} · ${esc(e.code||"")}</option>`).join("");
-  const state = u => (u.active===false ? `<span class="tag bad">Switched off</span>` : u.mustChange ? `<span class="tag warn">Temporary password</span>` : `<span class="tag ok">Active</span>`) + (u.noPlots && u.role!=="owner" ? `<span class="tag">No Plot Register</span>` : "");
+  const state = u => (u.active===false ? `<span class="tag bad">Switched off</span>` : u.mustChange ? `<span class="tag warn">Temporary password</span>` : `<span class="tag ok">Active</span>`) + (u.role!=="owner" && plotLvl(u)==="none" ? `<span class="tag">No Plot Register</span>` : u.role!=="owner" && plotLvl(u)!=="edit" ? `<span class="tag">Plot Register: ${plotLvl(u)==="view"?"view only":"admin"}</span>` : "");
   const loginTxt = u => esc(u.role==="employee" ? String(u.loginId||"").toUpperCase() : (u.loginId || u.email || ""));
   const lvlName = v => v==="edit" ? "Edit" : v==="view" ? "View" : "—";
   const staffCard = u => {
@@ -3927,17 +3946,82 @@ function accessView(){
       <div class="tp-row"><div><b>Security self-test</b><small>Sign in as a test employee and open …/arvind-hrms/#selftest. Every line should say Blocked except the last three.</small></div></div>
     </div>`;
 }
+// ---------- master access control (administrators only: who can open what in the HRMS and the Plot Register) ----------
+const PLOT_LEVELS = [["none","No access"],["view","View only"],["edit","Edit"],["admin","Admin"]];
+function plotLvl(u){ if(!u) return "none"; if(u.role==="owner") return "admin"; if(u.active===false) return "none"; return u.plotAccess || (u.noPlots ? "none" : "edit"); }
+function hrType(u){ return u.role==="owner" ? "admin" : u.role==="staff" ? (u.manager ? "manager" : "staff") : "employee"; }
+const HR_TYPES = [["admin","Administrator"],["manager","Manager"],["staff","Office staff"],["employee","Employee"]];
+const HR_TYPE_SUM = {admin:"Everything, including pay, incentives and this page", manager:"Sees everyone · approves leave · no pay", employee:"Own check-in, attendance, leave and payslips"};
+let mcArmed = "";
+function masterView(){
+  if(!isOwnerV) return head("Access control","") + `<div class="panel"><p class="empty">Only administrators can open this page.</p></div>`;
+  const rank = u => ({admin:0, manager:1, staff:2, employee:3})[hrType(u)];
+  const all = Object.values(USERS).sort((a,b) => rank(a) - rank(b) || (a.name||"").localeCompare(b.name||""));
+  const f = UI.mcF || "all", q = (UI.mcQ||"").trim().toLowerCase();
+  const list = all.filter(u => (f==="all" || (f==="staff" ? u.role!=="employee" : f==="employee" ? u.role==="employee" : f==="off" ? u.active===false : f==="noplots" ? plotLvl(u)==="none" : true))
+    && (!q || [u.name, u.loginId, u.title, S.emps[u.empId]?.designation].join(" ").toLowerCase().includes(q)));
+  const cnt = k => all.filter(u => u.active!==false && plotLvl(u)===k).length;
+  const loginTxt = u => esc(u.role==="employee" ? String(u.loginId||"").toUpperCase() : (u.loginId || u.email || ""));
+  const opt = (arr, cur, dis) => arr.map(([v,l]) => `<option value="${v}" ${v===cur?"selected":""} ${dis&&dis(v)?"disabled":""}>${l}</option>`).join("");
+  const hrCell = u => { const t = hrType(u);
+    if(t!=="staff") return `<span class="mc-sum">${HR_TYPE_SUM[t]}</span>`;
+    return `<div class="mc-secs">${SECTIONS.map(([k,l]) => { const cur = (u.perms||{})[k] || "none";
+      return `<label class="mc-sec ${cur}"><span>${l}</span><select data-mcperm="${u.uid}" data-sec="${k}" aria-label="${l} for ${esc(u.name)}">${opt([["none","None"],["view","View"],["edit","Edit"]], cur)}</select></label>`; }).join("")}</div>`; };
+  const row = u => { const me = u.uid===ME.uid, t = hrType(u), pl = plotLvl(u), off = u.active===false;
+    return `<tr class="${off?"mc-off":""}">
+      <td><div class="who"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}${me?` <span class="pill mute">You</span>`:""}</b><small><span class="code">${loginTxt(u)}</span>${u.title||S.emps[u.empId]?.designation?` · ${esc(u.title||S.emps[u.empId]?.designation)}`:""}</small></div></div></td>
+      <td>${me ? `<span class="mc-fixed">Administrator</span>` : `<select class="mc-type" data-mctype="${u.uid}" aria-label="HRMS login type for ${esc(u.name)}">${opt(HR_TYPES, t, v => v==="employee" && !u.empId)}</select>`}</td>
+      <td>${hrCell(u)}</td>
+      <td>${t==="admin" ? `<span class="mc-fixed pl-admin">Admin</span>` : `<select class="mc-pl pl-${pl}" data-mcplot="${u.uid}" aria-label="Plot Register access for ${esc(u.name)}" ${off?"disabled":""}>${opt(PLOT_LEVELS, pl)}</select>`}</td>
+      <td>${me ? `<span class="tag ok">Active</span>` : `<button type="button" class="switch mc-sw" role="switch" aria-checked="${!off}" aria-label="Login for ${esc(u.name)}" data-act="mc-on" data-uid="${u.uid}"><span class="knob"></span></button>`}</td>
+    </tr>`; };
+  const fb = (k,l) => `<button type="button" data-act="mc-f" data-f="${k}" aria-pressed="${f===k}">${l}</button>`;
+  const bulkTxt = lv => mcArmed==="bulk"+lv ? `Tap again · ${list.filter(u=>u.role!=="owner"&&u.active!==false).length} logins` : PLOT_LEVELS.find(x=>x[0]===lv)[1];
+  return head("Access control", "Who can open what in the HRMS and the Plot Register. Only administrators see this page.") +
+    `<div class="sumstrip"><div><b>${cnt("admin")}</b><span>Plot admins</span></div><div><b>${cnt("edit")}</b><span>Plot editors</span></div><div><b>${cnt("view")}</b><span>Plot viewers</span></div><div><b>${cnt("none")}</b><span>No plots</span></div></div>
+    <details class="panel mc-help"><summary>What each level means</summary>
+      <div class="mc-legend"><div><h3>HRMS</h3><p><b>Administrator</b> everything, including pay, incentives, logins and this page.</p><p><b>Manager</b> sees everyone's overview, employees, attendance and leave, and approves leave and permissions. No pay.</p><p><b>Office staff</b> (HR, accounts, front office) only the sections you choose, each None, View or Edit.</p><p><b>Employee</b> only their own check-in, attendance, leave and payslips.</p></div>
+      <div><h3>Plot Register</h3><p><b>No access</b> can't open it; the switcher is hidden.</p><p><b>View only</b> sees the map, plot status and buyer names. No phone numbers, history or changes.</p><p><b>Edit</b> updates plots, buyers, phone numbers and history. Moving a plot to Agreement or Registration needs an admin's approval.</p><p><b>Admin</b> everything: approvals, payment status, the summary, deleting history, backups, import and reset.</p></div></div>
+      <p class="hint">A switched-off login can't open either app. HRMS administrators are always Plot Register admins.</p></details>
+    <div class="mc-bar"><div class="seg" role="group" aria-label="Show">${fb("all","Everyone")}${fb("staff","Staff")}${fb("employee","Employees")}${fb("noplots","No Plot Register")}${fb("off","Switched off")}</div>
+      <div class="teamsearch"><input type="search" id="mcQ" placeholder="Search name or ID" value="${esc(UI.mcQ||"")}" autocomplete="off"></div></div>
+    <div class="mc-bulk"><span>Plot Register for ${list.length===all.length?"everyone":"the "+list.length+" shown"}:</span>${PLOT_LEVELS.map(([v]) => `<button type="button" class="btn small" data-act="mc-bulk" data-v="${v}">${bulkTxt(v)}</button>`).join("")}</div>
+    <div class="tablewrap fill stickyhead"><table class="t-mc"><thead><tr><th>Login</th><th>HRMS type</th><th>HRMS sections</th><th>Plot Register</th><th>Login on</th></tr></thead><tbody>${list.map(row).join("") || `<tr><td colspan="5" class="empty">No one matches.</td></tr>`}</tbody></table></div>
+    <p class="hint">Changes save straight away. Someone already using an app gets the new access when they next open or refresh it. To add or delete logins and reset passwords, use <a href="#access">Users &amp; access</a>.</p>`;
+}
+async function mcSetPlot(uid, lv){ const u = USERS[uid]; if(!u || u.role==="owner") return;
+  await setUserField(uid, {plotAccess:lv, noPlots: lv==="none"}, `${u.name}: Plot Register ${PLOT_LEVELS.find(x=>x[0]===lv)[1].toLowerCase()}`); render(); }
+async function mcSetType(uid, t, sel){ const u = USERS[uid]; if(!u || uid===ME.uid) return; const cur = hrType(u); if(t===cur) return;
+  if((t==="admin" || cur==="admin") && mcArmed!==uid+t){ mcArmed = uid+t; sel.value = cur; toast(t==="admin" ? `Choose Administrator again to give ${u.name} full access to everything` : `Choose again to remove ${u.name}'s administrator access`); setTimeout(()=>{ if(mcArmed===uid+t) mcArmed=""; }, 6000); return; }
+  mcArmed = "";
+  const patch = t==="admin" ? {role:"owner", manager:false, perms: u.perms || {dashboard:"view"}}
+    : t==="manager" ? {role:"staff", manager:true, title: u.title || "Manager", perms:{...MANAGER_PERMS}, approveLeave:true}
+    : t==="staff" ? {role:"staff", manager:false, perms: (u.role==="staff" && !u.manager && u.perms) || {dashboard:"view"}, approveLeave:false}
+    : {role:"employee", manager:false, approveLeave:false};
+  if(t!=="admin" && cur==="admin" && !("plotAccess" in u)) patch.plotAccess = "admin";   // keep their Plot Register access unless changed here
+  try{ await db.doc("users/"+uid).update(patch); USERS[uid] = {...u, ...patch}; toast(`${u.name} is now ${t==="admin"?"an administrator":t==="manager"?"a manager":t==="staff"?"office staff":"an employee login"}`); render(); }catch(e){ fail(e); render(); } }
+async function mcToggle(uid){ const u = USERS[uid]; if(!u || uid===ME.uid) return; const on = u.active===false;
+  try{ await db.doc("users/"+uid).update({active:on}); USERS[uid] = {...u, active:on}; toast(on ? `${u.name}'s login switched on` : `${u.name}'s login switched off`); render(); }catch(e){ fail(e); } }
+async function mcBulk(btn){ const lv = btn.dataset.v;
+  if(mcArmed!=="bulk"+lv){ mcArmed = "bulk"+lv; render(); setTimeout(()=>{ if(mcArmed==="bulk"+lv){ mcArmed=""; render(); } }, 5000); return; }
+  mcArmed = ""; const f = UI.mcF || "all", q = (UI.mcQ||"").trim().toLowerCase();
+  const ids = Object.values(USERS).filter(u => u.role!=="owner" && u.active!==false && (f==="all" || (f==="staff" ? u.role!=="employee" : f==="employee" ? u.role==="employee" : f==="noplots" ? plotLvl(u)==="none" : f!=="off"))
+    && (!q || [u.name, u.loginId, u.title, S.emps[u.empId]?.designation].join(" ").toLowerCase().includes(q)) && plotLvl(u)!==lv).map(u => u.uid);
+  if(!ids.length){ toast("Everyone shown already has that access"); render(); return; }
+  try{ await db.batch(ids.map(id => ({op:"update", path:"users/"+id, data:{plotAccess:lv, noPlots: lv==="none"}}))); ids.forEach(id => USERS[id] = {...USERS[id], plotAccess:lv, noPlots: lv==="none"});
+    toast(`Plot Register set to ${PLOT_LEVELS.find(x=>x[0]===lv)[1].toLowerCase()} for ${ids.length} login${ids.length>1?"s":""}`); }catch(e){ fail(e); }
+  render(); }
 function manageDrawer(uid){
   const u = USERS[uid]; if(!u) return; const e = S.emps[u.empId] || {};
   const row = (k, val) => `<div class="mg-row"><span>${k}</span><b>${val}</b></div>`;
   openDrawer(`<header><h3>${esc(u.name)}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body">
     <div class="mg-list">${row("Login", `<span class="code">${esc(u.role==="employee" ? String(u.loginId||"").toUpperCase() : (u.loginId||u.email||""))}</span>`)}${row("Type", u.role==="owner" ? "Administrator" : u.role==="staff" ? (u.manager ? "Manager" : "Staff") : "Employee")}${e.designation ? row("Designation", esc(e.designation)) : ""}
-      ${row("Password", u.mustChange ? "Temporary, not changed yet" : "Set by them")}${row("Check-in notice", u.consentAt ? "Agreed " + fmtD(u.consentAt.slice(0,10)) : "Not yet")}${row("Status", u.active===false ? "Switched off" : "Active")}${row("Plot Register", u.role==="owner" ? "Always (administrator)" : u.noPlots ? "Hidden" : "Allowed")}</div>
+      ${row("Password", u.mustChange ? "Temporary, not changed yet" : "Set by them")}${row("Check-in notice", u.consentAt ? "Agreed " + fmtD(u.consentAt.slice(0,10)) : "Not yet")}${row("Status", u.active===false ? "Switched off" : "Active")}${row("Plot Register", u.role==="owner" ? "Admin (administrator)" : PLOT_LEVELS.find(x=>x[0]===plotLvl(u))[1])}</div>
     <div class="mg-acts">
       <button class="btn" data-uact="pw" data-uid="${uid}">Reset password</button>
       <button class="btn" data-uact="toggle" data-uid="${uid}">${u.active===false ? "Switch on" : "Switch off"}</button>
-      ${u.role!=="owner" ? `<button class="btn" data-uact="plots" data-uid="${uid}">${u.noPlots ? "Allow Plot Register" : "Hide Plot Register"}</button>` : ""}
+      ${u.role!=="owner" ? `<button class="btn" data-act="mc-open" data-uid="${uid}">Plot Register access…</button>` : ""}
       ${u.role==="employee" ? `<button class="btn" data-uact="manager" data-uid="${uid}">Make manager</button><button class="btn" data-uact="staff" data-uid="${uid}">Give HR / staff access</button>` : u.role==="staff" ? `<button class="btn" data-uact="admin" data-uid="${uid}">Make administrator</button>` : `<button class="btn" data-uact="unadmin" data-uid="${uid}">Remove administrator</button>`}
       <button class="btn danger" data-uact="del" data-uid="${uid}">Delete login</button>
     </div>
@@ -5075,6 +5159,7 @@ async function numPdf(btn){
 const VIEWS = {
 numbers(){ return numbersView(); },
 access(){ return accessView(); },
+master(){ return masterView(); },
 dashboard(){
   const d = today; const act = realEmps(d);
   const dayName = parse(d).toLocaleDateString("en-IN",{weekday:"long", day:"numeric", month:"long"});
@@ -6200,6 +6285,10 @@ document.addEventListener("click", async ev => {
   else if(a==="pdf-all") document.querySelectorAll("#pdfOpts input").forEach(x => x.checked = true);
   else if(a==="pdf-basic") document.querySelectorAll("#pdfOpts input").forEach(x => x.checked = EMP_PDF_DEFAULT.includes(x.value));
   else if(a==="u-new") userNewDrawer(t.dataset.kind);
+  else if(a==="mc-f"){ UI.mcF = t.dataset.f; mcArmed = ""; render(); }
+  else if(a==="mc-on") mcToggle(t.dataset.uid);
+  else if(a==="mc-bulk") mcBulk(t);
+  else if(a==="mc-open"){ closeDrawer(); UI.mcF = "all"; UI.mcQ = USERS[t.dataset.uid]?.name || ""; location.hash = "master"; render(); }
   else if(a==="u-save") saveNewUser(t);
   else if(a==="u-bulk") bulkLogins(t);
   else if(a==="u-reset") doResetPw(t);
@@ -6255,6 +6344,7 @@ document.addEventListener("input", ev => {
   if(id==="numQ"){ UI.numQ=ev.target.value; render(); }
   if(id==="teamQ"){ UI.teamQ=ev.target.value; render(); }
   if(id==="uQ"){ UI.uQ=ev.target.value; render(); }
+  if(id==="mcQ"){ UI.mcQ=ev.target.value; mcArmed=""; render(); }
   if(id==="mp_date"){ UI.mpDate=ev.target.value; if(UI.mpType==="back"){ UI.mpTime=""; render(); } }
   if(id==="ck_note"){ CK.note=ev.target.value; }
   if(id==="mp_time"){ UI.mpTime=ev.target.value; }
@@ -6275,6 +6365,9 @@ document.addEventListener("change", ev => {
   else if(id==="ci_selfie" && ev.target.files[0]) ckPhoto(ev.target.files[0]);
   else if(id==="ciDate"){ UI.ciDate = v ? (v>today?today:v) : today; render(); }
   else if(id==="impJson" && ev.target.files[0]) importJson(ev.target.files[0]);
+  else if(ev.target.dataset.mcplot) mcSetPlot(ev.target.dataset.mcplot, v);
+  else if(ev.target.dataset.mctype) mcSetType(ev.target.dataset.mctype, v, ev.target);
+  else if(ev.target.dataset.mcperm){ const uid = ev.target.dataset.mcperm; setUserField(uid, {perms:{[ev.target.dataset.sec]:v}}, `${USERS[uid]?.name||""}: ${SECTIONS.find(x=>x[0]===ev.target.dataset.sec)[1]} ${v==="none"?"no access":v==="view"?"view only":"can edit"}`).then(render); }
   else if(ev.target.dataset.uperm){ const uid = ev.target.dataset.uperm; setUserField(uid, {perms:{[ev.target.dataset.sec]:v}}, "Access updated"); }
   else if(ev.target.dataset.uceo){ const uid = ev.target.dataset.uceo; setUserField(uid, {approveLeave:ev.target.checked}, ev.target.checked ? "Can now approve leave" : "No longer approves leave"); }
   else if(ev.target.dataset.ulink){ const uid = ev.target.dataset.ulink; setUserField(uid, {empId:v}, "Employee record linked"); }

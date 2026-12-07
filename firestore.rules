@@ -86,14 +86,19 @@ service cloud.firestore {
       allow write: if canEdit('employees');
     }
     // ---- Plot Register app (/plots): its own collections, all named pr_… ----
-    // plot status and details: every signed-in Srigandha login; payments, backups and import data: administrators
+    // access per login, set by an administrator in Access control (users/{uid}.plotAccess):
+    //   none · view (map, status, buyer name) · edit (plots, buyers, history) · admin (approvals, payments, backups)
+    // HRMS administrators are always Plot Register admins; old logins without plotAccess keep edit unless noPlots is set.
     function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details']; }
     function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_meta']; }
-    // an administrator can hide the Plot Register from a login (users/{uid}.noPlots)
-    function prOk() { return isOwner() || (active() && me().get('noPlots', false) != true); }
+    function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_meta', 'pr_people']; }
+    function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
+    function prOk() { return plv() in ['view', 'edit', 'admin']; }
+    function prEditor() { return plv() in ['edit', 'admin']; }
+    function prAdmin() { return plv() == 'admin'; }
     match /{col}/{id} {
-      allow read: if (prOk() && (col in prEdit() || col in prOwner() || col == 'pr_people')) || (isOwner() && col == 'pr_backups');
-      allow write: if (prOk() && col in prEdit()) || (isOwner() && (col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
+      allow read: if (prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups');
+      allow write: if (prEditor() && col in prEdit()) || (prAdmin() && (col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
     }
 
     // company phone numbers / SIM cards: same access as the Employees section
