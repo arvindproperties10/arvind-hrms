@@ -1,10 +1,10 @@
-<!doctype html><html lang="en"><head><title>Srigandha Plot Register</title>
-<link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="en"><head><title>Srigandha · Plot Register</title>
+<link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#0c2054">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Plot Register"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Srigandha"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/pr-icon-192.png">
-<link rel="apple-touch-icon" href="icons/pr-apple-touch-icon.png">
+<link rel="apple-touch-icon" href="../icons/sp26-apple-touch-icon.png">
 <style>
 .pr-gate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:radial-gradient(1200px 700px at 50% -10%,#2a63c9 0%,#0c2054 55%,#071438 100%)}
 .pr-card{width:100%;max-width:380px;background:rgba(255,255,255,.97);border-radius:18px;padding:26px 22px 18px;display:grid;gap:8px;box-shadow:0 30px 80px rgba(0,0,0,.35);font-family:var(--sans,system-ui)}
@@ -19,13 +19,17 @@
 .pr-link{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:#1F6FA3;cursor:pointer;padding:6px}
 #prOut{white-space:nowrap}
 .pr-imp-res{font-size:12.5px;margin:6px 0 0;padding-left:18px}
+.appsw{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(0,0,0,.05);border:1px solid var(--line,#DADFD6);margin:0 0 10px}
+.appsw a{font:inherit;font-size:12.5px;font-weight:600;padding:6px 14px;border-radius:999px;color:var(--muted,#5E6A63);text-decoration:none;white-space:nowrap}
+.appsw a.on{background:var(--ink,#1E2622);color:#fff}
+.picker-card .appsw{justify-self:center;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);margin:6px 0 0}.picker-card .appsw a{color:#cfe3ff}.picker-card .appsw a.on{background:#fff;color:#0c2054}
 </style>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <div class="pr-gate" id="prGate" hidden>
   <form class="pr-card" id="prForm" autocomplete="on">
     <img class="pr-logo" alt="Srigandha" src="icons/pr-icon-192.png" width="64" height="64">
-    <h2>Plot Register</h2>
-    <p class="pr-sub">Sign in with your Srigandha HRMS login</p>
+    <h2>Srigandha</h2>
+    <p class="pr-sub">Plot Register · sign in with your HRMS login</p>
     <label for="prId">Employee ID or email</label>
     <input id="prId" name="username" autocomplete="username" placeholder="e.g. SP005" autocapitalize="characters" spellcheck="false">
     <label for="prPw">Password</label>
@@ -33,7 +37,6 @@
     <button class="pr-go" id="prGo" type="submit">Sign in</button>
     <p class="pr-msg" id="prMsg" role="status"></p>
     <p class="pr-help">Forgot your password? Ask HR or the administrator to reset it in the HRMS.</p>
-    <button type="button" class="pr-install pr-link" hidden>Install this app on your phone</button>
   </form>
 </div>
 
@@ -926,14 +929,14 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
     <div class="picker-card">
       <h1>Plot Register</h1>
       <div class="pick-list" id="pickList"></div>
-      <a class="pr-link pr-hrms-l" href="../" style="color:#cfe3ff;text-align:center;text-decoration:none">← Back to the HRMS</a>
-      <button type="button" class="pr-install pr-link" hidden style="color:#cfe3ff">Install this app on your phone</button>
+      <div class="appsw"><a href="../">HRMS</a><a class="on" href="./" aria-current="page">Plot Register</a></div>
     </div>
   </div>
 </section>
 <div class="wrap" id="app" hidden>
   <header>
     <div>
+      <div class="appsw"><a href="../">HRMS</a><a class="on" href="./" aria-current="page">Plot Register</a></div>
       <div class="toprow"><button class="homebtn" id="homeBtn" type="button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M6 9.6V20h4.5v-5.5h3V20H18V9.6"/></svg></button><div class="projswitch" id="projSwitch" role="group" aria-label="Switch project"></div></div>
       <h1 id="projName" class="anim"></h1>
       <div class="projsub anim" id="projSub"></div>
@@ -946,7 +949,6 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
       <button class="btn" id="sumBtn" hidden title="Daily and monthly summary across all projects">Summary</button>
       <button class="btn priv" id="exportBtn" hidden>Export CSV</button>
       <button class="btn owner-btn" id="ownerBtn" hidden>Admin tools</button>
-      <a class="btn pr-hrms" href="../" title="Back to the HRMS">← HRMS</a>
       <button class="btn" id="prOut" type="button" hidden>Sign out</button>
     </div>
   </header>

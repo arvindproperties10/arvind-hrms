@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "Srigandha Properties HRMS",
-  "short_name": "SP HRMS",
-  "description": "Check in, attendance, leave, payslips and incentives for Srigandha Properties staff.",
+  "name": "Srigandha",
+  "short_name": "Srigandha",
+  "description": "Srigandha Properties: HRMS (check in, attendance, leave, payslips) and the Plot Register.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
