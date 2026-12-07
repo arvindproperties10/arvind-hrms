@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Srigandha Plot Register",
+  "short_name": "Plot Register",
+  "description": "Layout plot register for Lakeview, Vistara and Vruksha",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c2054",
+  "theme_color": "#0c2054",
+  "icons": [
+    {"src": "icons/pr-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/pr-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/pr-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
