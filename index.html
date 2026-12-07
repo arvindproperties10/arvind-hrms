@@ -3198,6 +3198,7 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 <div id="overlay"></div>
 <div id="gate" class="gate" hidden></div>
 
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <script type="module" src="fb.js"></script>
 <script>
 (() => {
@@ -3910,7 +3911,7 @@ async function doSetup(){
     const c = e && e.code || "";
     err(c==="auth/email-already-in-use" ? "That email already has an account. Go back and sign in with it." : c==="auth/invalid-email" ? "That email doesn't look right." : c==="auth/weak-password" ? "Choose a stronger password." : c==="auth/operation-not-allowed" ? "Email sign-in is switched off in Firebase." : "Couldn't finish set-up. Check that the security rules are published, then try again."); }
 }
-function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); }
+function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); try{ Object.keys(localStorage).filter(k => k.startsWith("pr-me-")).forEach(k => localStorage.removeItem(k)); }catch(_){} window.FB?.clearCache?.(); }   // also removes the Plot Register copy saved on this phone
 function pwDrawer(){
   openDrawer(`<header><h3>Change password</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body"><div class="field"><label for="cp_cur">Current password</label><input id="cp_cur" type="password" autocomplete="current-password"></div>
@@ -7032,6 +7033,12 @@ window.APP_VERSION = "20261207100626";
       if(open) bar(v); else go(v);
     }catch(_){} finally{ busy = false; }
   }
+  // the service worker saw a newer copy of the app while opening this one
+  if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if(!e.data || e.data.type !== "hrms-updated") return;
+    let seen = ""; try{ seen = sessionStorage.getItem("apSwId") || ""; }catch(_){} if(seen === e.data.id) return; try{ sessionStorage.setItem("apSwId", e.data.id); }catch(_){}
+    const open = document.querySelector("#overlay .drawer, #overlay .modal") || document.querySelector("video") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    let last = 0; try{ last = +sessionStorage.getItem("apSwR") || 0; }catch(_){}
+    if(open || Date.now() - last < 30000) bar("sw"); else { try{ sessionStorage.setItem("apSwR", Date.now()); }catch(_){} location.reload(); } });
   window.addEventListener("load", () => setTimeout(check, 1500));
   document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") check(); });
   setInterval(() => { if(document.visibilityState === "visible") check(); }, 10*60*1000);

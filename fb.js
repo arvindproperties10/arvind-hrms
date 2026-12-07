@@ -8,7 +8,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc,
-  onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, Timestamp
+  onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, Timestamp,
+  persistentLocalCache, persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -22,7 +23,12 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const fs = initializeFirestore(app, { ignoreUndefinedProperties: true });
+// The Plot Register keeps a copy of its data on the phone (IndexedDB) so it opens instantly and only downloads changes;
+// it asks for this with window.FB_OPTS = {cache:true} before this file loads. The HRMS keeps nothing on the device.
+const WANT_CACHE = !!(window.FB_OPTS && window.FB_OPTS.cache);
+let fs;
+try { fs = initializeFirestore(app, WANT_CACHE ? { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) } : { ignoreUndefinedProperties: true }); }
+catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties: true }); }
 setPersistence(auth, browserLocalPersistence).catch(() => {});
 
 // Logins use an Employee ID or a short user ID; Firebase needs an email, so short IDs map to this domain.
@@ -164,6 +170,9 @@ async function pushDisable(token) {
 window.FB = {
   db, auth, loginEmail, createLogin, login, changePassword, signUp, ownerExists, pushSupported, pushEnable, pushDisable,
   logout: () => signOut(auth),
+  // remove the saved Plot Register copy from this phone (on sign-out, or when access is taken away)
+  clearCache: async () => { try { indexedDB.deleteDatabase("firestore/[DEFAULT]/" + firebaseConfig.projectId + "/main"); } catch (_) {} try { const dbs = indexedDB.databases ? await indexedDB.databases() : [];
+    await Promise.all(dbs.filter(d => d.name && d.name.startsWith("firestore/")).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => r(); }))); } catch (_) {} },
   onAuth: cb => onAuthStateChanged(auth, cb),
   config: firebaseConfig
 };
