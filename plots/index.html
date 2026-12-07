@@ -1161,6 +1161,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
     UID = u.uid;
     try{ const s = await FB.db.doc("users/" + u.uid).get(); ME = s.exists ? s.data() : null; }catch(e){ ME = null; }
     if(!ME || ME.active === false || ME.pending){ showGate("This login doesn't have access yet. Ask the administrator to switch it on in the HRMS (Users & access)."); try{ await FB.logout(); }catch(e){} return; }
+    if(ME.noPlots && ME.role !== "owner"){ showGate(""); const f = document.getElementById("prForm"); if(f) f.innerHTML = `<img class="pr-logo" alt="" src="icons/pr-icon-192.png" width="64" height="64"><h2>Plot Register</h2><p class="pr-sub" style="margin-bottom:12px">Your login doesn't have access to the Plot Register. Ask the administrator if you need it.</p><a class="pr-go" href="../" style="text-align:center;text-decoration:none">Back to the HRMS</a>`; return; }
     wasIn = true; hideGate(); document.body.classList.toggle("pr-owner", ME.role === "owner");
     const so = document.getElementById("prOut"); if(so){ so.hidden = false; so.title = "Signed in as " + (ME.name || ""); }
     authResolve();

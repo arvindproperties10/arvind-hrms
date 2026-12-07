@@ -89,9 +89,11 @@ service cloud.firestore {
     // plot status and details: every signed-in Srigandha login; payments, backups and import data: administrators
     function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details']; }
     function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_meta']; }
+    // an administrator can hide the Plot Register from a login (users/{uid}.noPlots)
+    function prOk() { return isOwner() || (active() && me().get('noPlots', false) != true); }
     match /{col}/{id} {
-      allow read: if (active() && (col in prEdit() || col in prOwner() || col == 'pr_people')) || (isOwner() && col == 'pr_backups');
-      allow write: if (active() && col in prEdit()) || (isOwner() && (col in prOwner() || col == 'pr_backups')) || (active() && col == 'pr_people' && id == request.auth.uid);
+      allow read: if (prOk() && (col in prEdit() || col in prOwner() || col == 'pr_people')) || (isOwner() && col == 'pr_backups');
+      allow write: if (prOk() && col in prEdit()) || (isOwner() && (col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
     }
 
     // company phone numbers / SIM cards: same access as the Employees section
