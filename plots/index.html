@@ -24,7 +24,22 @@
 .appsw a.on{background:var(--ink,#1E2622);color:#fff}
 .picker-card .appsw{justify-self:center;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);margin:6px 0 0}.picker-card .appsw a{color:#cfe3ff}.picker-card .appsw a.on{background:#fff;color:#0c2054}
 </style>
-<meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
+/* start-screen speed-ups */
+.scene .win.still{animation:none!important}
+.scene .ray,.scene .beam{mix-blend-mode:normal!important;opacity:.75}
+.scene .chart{filter:none!important;stroke-width:3.6}
+.scene svg{contain:strict}
+.scene .blob,.scene .ray,.scene .beam,.scene .coin,.scene .car,.scene .pt{will-change:transform}
+/* phones with little memory or "reduce motion" on: a still picture instead of the animation */
+html.pr-lite .scene *{animation:none!important}
+html.pr-lite .scene .bld{transform:none!important}
+html.pr-lite .scene .chart{stroke-dashoffset:0!important}html.pr-lite .scene .chartArea{opacity:1!important}
+html.pr-lite .picker-card::before{animation:none!important}
+@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}.scene .bld{transform:none!important}.scene .chart{stroke-dashoffset:0!important}}
+</style>
+<script>(function(){try{var m=navigator.deviceMemory,c=navigator.hardwareConcurrency;if((m&&m<=3)||(c&&c<=4&&/Android/i.test(navigator.userAgent)))document.documentElement.classList.add("pr-lite")}catch(e){}})();</script>
+</head><body>
 <div class="pr-gate" id="prGate" hidden>
   <form class="pr-card" id="prForm" autocomplete="on">
     <img class="pr-logo" alt="Srigandha" src="icons/pr-icon-192.png" width="64" height="64">
@@ -3067,14 +3082,15 @@ $("rsExportAll").addEventListener("click",async()=>{
   lg("shootG","1","0",[["0","#FFFFFF","0"],["1","#FFFFFF","1"]]);
   const f=el("filter",{id:"soft",x:"-50%",y:"-50%",width:"200%",height:"200%"},defs);el("feGaussianBlur",{stdDeviation:"70"},f);
   // glowing aurora blobs
-  const ab=el("g",{filter:"url(#soft)"},svg);
-  [[420,160,300,"#2F86F0",.22],[1180,120,340,"#18A8E0",.16],[820,380,380,"#3A56E0",.2]].forEach(([cx,cy,r,c,o])=>el("circle",{class:"blob",cx,cy,r,fill:c,opacity:o},ab));
+  const ab=el("g",{},svg);
+  const rg2=(id,c,o)=>{const g=el("radialGradient",{id},defs);el("stop",{offset:"0","stop-color":c,"stop-opacity":o},g);el("stop",{offset:".55","stop-color":c,"stop-opacity":o*.55},g);el("stop",{offset:"1","stop-color":c,"stop-opacity":0},g)};
+  [[420,160,300,"#2F86F0",.22],[1180,120,340,"#18A8E0",.16],[820,380,380,"#3A56E0",.2]].forEach(([cx,cy,r,c,o],i)=>{rg2("blobG"+i,c,o);el("circle",{class:"blob",cx,cy,r:r*1.7,fill:`url(#blobG${i})`},ab)});
   // light rays from above
   const rg=el("g",{},svg);
   [-44,-26,-10,10,26,44].forEach((a,i)=>{const w=el("g",{transform:`rotate(${a} 800 -120)`},rg);const p=el("polygon",{class:"ray",points:"785,-120 815,-120 880,820 720,820",fill:"url(#rayG)"},w);p.style.animationDelay=(-i*2.1)+"s";p.style.animationDuration=(10+i*1.7)+"s"});
-  {const sg=el("ellipse",{class:"raysrc",cx:800,cy:-40,rx:260,ry:120,fill:"#5E9CEB",filter:"url(#soft)"},svg);sg.style.transformOrigin="800px -40px";}
+  {const g=el("radialGradient",{id:"srcG"},defs);el("stop",{offset:"0","stop-color":"#5E9CEB","stop-opacity":1},g);el("stop",{offset:"1","stop-color":"#5E9CEB","stop-opacity":0},g);const sg=el("ellipse",{class:"raysrc",cx:800,cy:-40,rx:420,ry:220,fill:"url(#srcG)"},svg);sg.style.transformOrigin="800px -40px";}
   // stars
-  for(let i=0;i<70;i++){const s=el("circle",{class:"star",cx:(rnd()*W).toFixed(0),cy:(rnd()*380).toFixed(0),r:(rnd()*1.6+.4).toFixed(1)},svg);s.style.animationDelay=(-rnd()*4).toFixed(2)+"s";s.style.animationDuration=(2.5+rnd()*4).toFixed(1)+"s"}
+  for(let i=0;i<40;i++){const s=el("circle",{class:"star",cx:(rnd()*W).toFixed(0),cy:(rnd()*380).toFixed(0),r:(rnd()*1.6+.4).toFixed(1)},svg);s.style.animationDelay=(-rnd()*4).toFixed(2)+"s";s.style.animationDuration=(2.5+rnd()*4).toFixed(1)+"s"}
   // shooting stars
   [[120,40,0],[700,20,2.4],[300,120,4.6],[1000,60,5.8]].forEach(([x,y,d])=>{const l=el("line",{class:"shoot",x1:x,y1:y,x2:x+90,y2:y+34},svg);l.style.animationDelay=d+"s"});
   // growth line and area
@@ -3088,7 +3104,7 @@ $("rsExportAll").addEventListener("click",async()=>{
   const sky=el("g",{},svg);let x=0,k=0,tall={h:0};
   while(x<W){const w=38+Math.round(rnd()*52),h=90+Math.round(rnd()*240);
     const b=el("rect",{class:"bld",x,y:H-h,width:w,height:h},sky);b.style.animationDelay=(300+k*70)+"ms";if(h>tall.h)tall={x,w,h};
-    for(let wy=H-h+14;wy<H-22;wy+=18)for(let wx=x+8;wx<x+w-10;wx+=12){const wn=el("rect",{class:"win",x:wx,y:wy,width:5,height:8},sky);wn.style.animationDelay=(-rnd()*5).toFixed(2)+"s";wn.style.animationDuration=(3+rnd()*5).toFixed(2)+"s"}
+    for(let wy=H-h+14;wy<H-22;wy+=18)for(let wx=x+8;wx<x+w-10;wx+=12){const live=rnd()<.07;const wn=el("rect",{class:live?"win":"win still",x:wx,y:wy,width:5,height:8,style:live?"":`opacity:${(.12+rnd()*.55).toFixed(2)}`},sky);if(live){wn.style.animationDelay=(-rnd()*5).toFixed(2)+"s";wn.style.animationDuration=(3+rnd()*5).toFixed(2)+"s"}}
     x+=w+6;k++}
   el("line",{x1:tall.x+tall.w/2,y1:H-tall.h,x2:tall.x+tall.w/2,y2:H-tall.h-26,stroke:"rgba(160,200,255,.6)","stroke-width":2},svg);
   el("circle",{class:"beacon",cx:tall.x+tall.w/2,cy:H-tall.h-28,r:4},svg);
@@ -3102,7 +3118,7 @@ $("rsExportAll").addEventListener("click",async()=>{
   // rising coins and sparks
   for(let i=0;i<12;i++){const g=el("g",{class:"coin"},svg);const cx=(60+rnd()*(W-120)).toFixed(0),cy=H-40-rnd()*120;g.style.transformOrigin=`${cx}px ${cy}px`;
     g.style.animationDuration=(9+rnd()*8).toFixed(1)+"s";g.style.animationDelay=(-rnd()*16).toFixed(1)+"s";el("circle",{cx,cy,r:9},g);el("text",{x:cx,y:cy},g,"₹")}
-  for(let i=0;i<30;i++){const c=el("circle",{class:"pt",cx:(rnd()*W).toFixed(0),cy:(H-rnd()*200).toFixed(0),r:(1+rnd()*2.2).toFixed(1)},svg);c.style.animationDuration=(7+rnd()*9).toFixed(1)+"s";c.style.animationDelay=(-rnd()*12).toFixed(1)+"s"}
+  for(let i=0;i<14;i++){const c=el("circle",{class:"pt",cx:(rnd()*W).toFixed(0),cy:(H-rnd()*200).toFixed(0),r:(1+rnd()*2.2).toFixed(1)},svg);c.style.animationDuration=(7+rnd()*9).toFixed(1)+"s";c.style.animationDelay=(-rnd()*12).toFixed(1)+"s"}
 })();
 </script>
 
