@@ -30,6 +30,23 @@
 .mapbox.pr-loading{position:relative}.mapbox.pr-loading::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:3px solid rgba(0,0,0,.12);border-top-color:#1F6FA3;animation:prspin .7s linear infinite}
 @keyframes prspin{to{transform:rotate(360deg)}}
 </style>
+<style>
+/* ---- map look: site boundary, footpaths around every block, cleaner roads, parks, CA and lake ---- */
+#mapbox.mapbox,body.app-on #mapbox.mapbox{background-color:#EEF1EA;background-image:radial-gradient(rgba(70,90,75,.13) .8px,transparent .9px);background-size:16px 16px}
+#map .site-halo{fill:none;stroke:rgba(30,50,40,.10);stroke-width:24;stroke-linejoin:round}
+#map .site-edge{fill:#A4ACA7;stroke:#34433B;stroke-width:6;stroke-linejoin:round;paint-order:stroke}
+#map .g-ground{fill:#A4ACA7;stroke:none}
+#map .kerb-w{fill:none;stroke:#F6F7F2;stroke-width:3.6;stroke-linejoin:round}
+#map .kerb-d{fill:none;stroke:#5C6A63;stroke-width:1.1;stroke-linejoin:round}
+#map .g-park{fill:url(#parkPat2);stroke:#5E9A4E;stroke-width:1.2;stroke-linejoin:round}
+#map .g-ca{fill:url(#caPat);stroke:#B76E92;stroke-width:1.2;stroke-linejoin:round}
+#map .g-lake{fill:url(#lakePat2);stroke:#4F9CCB;stroke-width:1.6;stroke-linejoin:round}
+#map .area-kerb{fill:none;stroke:#F6F7F2;stroke-width:3.2;stroke-linejoin:round}
+#map .roadlab{fill:#FFFFFF;font-weight:700;letter-spacing:.14em;paint-order:stroke;stroke:rgba(40,52,46,.35);stroke-width:.5px}
+#map .arealab2{fill:#2F5A26;font-size:10px;letter-spacing:.08em;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:2.4px;stroke-linejoin:round;text-transform:uppercase}
+#map .arealab2.ca{fill:#8A3E64}
+#map .arealab2.lake{fill:#1D6C9E;font-size:15px;letter-spacing:.4em;stroke:rgba(235,246,253,.9)}
+</style>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
 /* start-screen speed-ups */
 .scene .win.still{animation:none!important}
@@ -509,7 +526,7 @@ body.is-owner .rq-seg button{background:#1B5E3B;border-color:#1B5E3B;color:#fff}
 .xbtn{font:inherit;font-size:18px;line-height:1;border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 6px;border-radius:5px}
 .xbtn:hover{background:var(--soft);color:var(--ink)}
 .plot{cursor:pointer}
-.plot .shape{stroke:#1E2723;stroke-width:0.55;stroke-linejoin:round;paint-order:stroke}
+.plot .shape{stroke:rgba(28,44,36,.62);stroke-width:.45;stroke-linejoin:round;paint-order:stroke}
 .plot text{font-family:var(--mono);font-weight:600;pointer-events:none;text-anchor:middle;dominant-baseline:central}
 .plot:hover .shape,.plot:focus .shape{stroke:#000;stroke-width:1.5}
 .plot:focus{outline:none}
@@ -1253,7 +1270,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=1a12d0194f"></script>
+<script src="app.js?v=9268bb135c"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */
