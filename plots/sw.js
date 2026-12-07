@@ -1,6 +1,6 @@
 // Plot Register: open instantly from the copy saved on the phone, then check for a newer version in the background.
 // If the page changed, the open page is told and reloads itself at a safe moment (on the start screen).
-const CACHE = "sp-plots-v4";
+const CACHE = "sp-plots-v5";
 const SHELL = ["./", "./manifest.webmanifest", "./icons/pr-icon-192.png", "./icons/brand-logo.webp", "../fb.js"];
 const SDK = "https://www.gstatic.com/firebasejs/";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
@@ -8,7 +8,7 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 // the page that is opening isn't listed as a window until it has started loading, so keep trying for a few seconds
 async function tell(type, id){ for(let i = 0; i < 16; i++){ const cs = await self.clients.matchAll({type:"window"}); cs.forEach(c => c.postMessage({type, id})); if(i >= 3 && cs.length) return; await new Promise(r => setTimeout(r, 500)); } }
 async function fresh(req, key){
-  const res = await fetch(req, {cache: "no-cache"});
+  const u = new URL(req.url); const res = u.pathname.endsWith("/fb.js") ? await fetch(u.origin + u.pathname + "?fresh=" + Date.now(), {cache: "no-store"}) : await fetch(req, {cache: "no-cache"});
   if(res.ok){ const c = await caches.open(CACHE); await c.put(key || req, res.clone()); }
   return res;
 }
@@ -24,7 +24,7 @@ self.addEventListener("fetch", e => {
   if(r.mode === "navigate"){
     const key = new Request(new URL("./", self.registration.scope).href);
     e.respondWith(caches.match(key).then(m => { const mc = m ? m.clone() : null;
-      const net = fetch(r.url, {cache: "no-cache", credentials: "same-origin"}).then(async res => {
+      const net = fetch(u.origin + u.pathname + "?fresh=" + Date.now(), {cache: "no-store", credentials: "same-origin"}).then(async res => {   // past GitHub's 10-minute edge cache
         if(res.ok){ const c = await caches.open(CACHE); const old = mc ? await mc.text() : null; const txt = await res.clone().text();
           await c.put(key, res.clone()); if(old !== null && old !== txt) await tell("pr-updated", txt.length + ":" + txt.slice(-200)); }
         return res; });
