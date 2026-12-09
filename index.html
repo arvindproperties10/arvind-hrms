@@ -3504,6 +3504,17 @@ function resetData(){
   USERS = {}; USERS_LOADED = false; APP = {}; DIR_LOADED = false; CI_LOADED.clear(); CI_FROM = ""; loaded.emp = false; LEDGER = {}; OFF_CI.clear();
 }
 const intoMap = (target, s, key = d => d.id) => { s.docs.forEach(d => target[key(d)] = d.data()); };
+// ---- check-ins saved on this device (finished days never change) ----
+// {v, uid, from: first date kept ("" = all), cover: every check-in dated before this is in docs, full: time of the last full download, docs}
+const CI_KEEP_DAYS = 2, CI_FULL_EVERY = 7 * 864e5;
+function ciSaved(){ try{ const o = JSON.parse(localStorage.getItem("ci-save-" + ME.uid) || "null");
+  if(o && o.v === 1 && o.uid === ME.uid && o.docs && o.cover && Date.now() - (o.full || 0) < CI_FULL_EVERY) return o; }catch(_){} return null; }
+let ciSaveT = 0;
+function ciSave(from, wasFull){ clearTimeout(ciSaveT); ciSaveT = setTimeout(() => { try{
+  const prev = ciSaved(), cover = addDays(today, -CI_KEEP_DAYS), docs = {};
+  for(const [k, v] of Object.entries(S.ci || {})) if(v && v.date && v.date < cover && (!from || v.date >= from)) docs[k] = v;
+  localStorage.setItem("ci-save-" + ME.uid, JSON.stringify({v:1, uid:ME.uid, from, cover, full: wasFull ? Date.now() : (prev?.full || Date.now()), docs}));
+}catch(_){ try{ localStorage.removeItem("ci-save-" + ME.uid); }catch(__){} } }, 2500); }
 const TEST_IDS = new Set();
 const isTestEmp = id => TEST_IDS.has(id);
 // someone other than the owner: drop a test employee's requests, check-ins and marks from what's loaded
@@ -3521,7 +3532,11 @@ function subscribe(){
     sub(db.collection("perms").where("date", ">=", shiftYm(today.slice(0,7), -2) + "-01").onSnapshot(s => { S.perms={}; intoMap(S.perms, s); hideTest(); render(); }, quiet));
     sub(db.doc("data/hr/config/payroll").onSnapshot(d => { S.cfgDoc = d.exists ? d.data() : {}; render(); }, quiet));
     CI_FROM = shiftYm(today.slice(0,7), -1) + "-01";
-    sub(db.collection("checkins").where("date", ">=", CI_FROM).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= CI_FROM) delete S.ci[k]; intoMap(S.ci, s); hideTest(); render(); }, quiet));
+    // check-ins never change once the day is over: use the copy saved on this device for older days and only
+    // download the days since that copy was made (a full download at most once a week)
+    { const sv = ciSaved(), from = sv && sv.from && sv.from <= CI_FROM && sv.cover > CI_FROM ? sv.cover : CI_FROM;
+      if(from !== CI_FROM) for(const [k, v] of Object.entries(sv.docs)) if(v && v.date >= CI_FROM && v.date < from) S.ci[k] = v;
+      sub(db.collection("checkins").where("date", ">=", from).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= from) delete S.ci[k]; intoMap(S.ci, s); hideTest(); render(); ciSave(CI_FROM, from === CI_FROM); }, quiet)); }
     if(canSee("numbers")) sub(db.collection("numbers").onSnapshot(s => { S.nums = {}; intoMap(S.nums, s); NUMS_LOADED = true; render(); }, e => { NUMS_ERR = e && (e.code||e.message) || "error"; render(); }));
     if(canSee("payroll")){
       sub(db.collection("data/hr/salaries").onSnapshot(s => { S.sal={}; intoMap(S.sal, s); render(); }, quiet));
@@ -3538,7 +3553,12 @@ function subscribe(){
   } else if(me){
     sub(db.doc("employees/"+me).onSnapshot(d => { S.emps = {}; if(d.exists){ const x = d.data(); if(x.dept) x.dept = normDept(x.dept); S.emps[me] = x; } loaded.emp = true; render(); }, quiet));
     sub(db.collection("directory").onSnapshot(s => { S.dir = {}; intoMap(S.dir, s); render(); }, quiet));
-    sub(db.collection("checkins").where("empId", "==", me).onSnapshot(s => { S.ci = {}; intoMap(S.ci, s); render(); }, quiet));
+    // own check-ins: older days from the copy saved on this phone, recent days live (a full download at most once a week)
+    { const sv = ciSaved(), days = [];
+      if(sv && sv.from === "" ) for(let d = sv.cover; d <= addDays(today, 1) && days.length <= 30; d = addDays(d, 1)) days.push(d);
+      if(sv && sv.from === "" && days.length && days.length <= 30){ const from = days[0]; S.ci = {}; for(const [k, v] of Object.entries(sv.docs)) if(v && v.date < from) S.ci[k] = v;
+        sub(db.collection("checkins").where("empId", "==", me).where("date", "in", days).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= from) delete S.ci[k]; intoMap(S.ci, s); render(); ciSave("", false); }, quiet));
+      } else sub(db.collection("checkins").where("empId", "==", me).onSnapshot(s => { S.ci = {}; intoMap(S.ci, s); render(); ciSave("", true); }, quiet)); }
     sub(db.collection("attfix").where("empId", "==", me).onSnapshot(s => { S.att = {}; s.docs.forEach(d => { const x = d.data(); if(x.date && x.mark) S.att[x.date] = {marks:{[me]:x.mark}}; }); render(); }, quiet));
     sub(db.collection("leaves").where("empId", "==", me).onSnapshot(s => { S.leaves = {}; intoMap(S.leaves, s); render(); }, quiet));
     sub(db.collection("perms").where("empId", "==", me).onSnapshot(s => { S.perms = {}; intoMap(S.perms, s); render(); }, quiet));
@@ -3911,7 +3931,7 @@ async function doSetup(){
     const c = e && e.code || "";
     err(c==="auth/email-already-in-use" ? "That email already has an account. Go back and sign in with it." : c==="auth/invalid-email" ? "That email doesn't look right." : c==="auth/weak-password" ? "Choose a stronger password." : c==="auth/operation-not-allowed" ? "Email sign-in is switched off in Firebase." : "Couldn't finish set-up. Check that the security rules are published, then try again."); }
 }
-function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); try{ Object.keys(localStorage).filter(k => k.startsWith("pr-me-") || k.startsWith("pr-snap-") || k === "pr-last").forEach(k => localStorage.removeItem(k)); }catch(_){} window.FB?.clearCache?.(); }   // also removes the Plot Register copy saved on this phone
+function signOut(){ closeDrawer(); gateErr = ""; LAST_PW = ""; ckReset(); window.FB?.logout(); try{ Object.keys(localStorage).filter(k => k.startsWith("pr-me-") || k.startsWith("pr-snap-") || k.startsWith("ci-save-") || k === "pr-last").forEach(k => localStorage.removeItem(k)); }catch(_){} window.FB?.clearCache?.(); }   // also removes the Plot Register copy saved on this phone
 function pwDrawer(){
   openDrawer(`<header><h3>Change password</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
   <div class="body"><div class="field"><label for="cp_cur">Current password</label><input id="cp_cur" type="password" autocomplete="current-password"></div>

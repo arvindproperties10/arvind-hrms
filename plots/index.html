@@ -1175,22 +1175,37 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   // One live listener per collection, kept open for the visit: going back to the start screen and opening a
   // project again (or switching projects) shows its data at once instead of downloading everything again.
   const LIVE = {};
-  // The last copy of each list is also kept on this phone, so a project shows its plots the moment it opens,
-  // even before Firebase has finished starting up; the live copy replaces it a moment later.
-  const SNAP = "pr-snap-";
-  const fakeSnap = docs => ({ docs: docs.map(([id, d]) => ({id, exists: true, data: () => structuredClone(d)})), size: docs.length, saved: true });
-  function loadSnap(path){ try{ const o = JSON.parse(localStorage.getItem(SNAP + path) || "null"); return o && o.uid === UID && Array.isArray(o.docs) ? fakeSnap(o.docs) : null; }catch(_){ return null; } }
+  // Every list is kept on this phone with the time it was last brought up to date. Opening a project shows that copy at
+  // once and then downloads only the records changed since (every save stamps the record with "_u", its save time);
+  // a full download happens at most twice a day, which also picks up anything deleted on another phone.
+  const SNAP = "pr-snap-", FULL_EVERY = 12 * 3600e3, SKEW = 24 * 3600e3;
+  const fakeSnap = map => { const docs = [...map].map(([id, d]) => ({id, exists: true, data: () => structuredClone(d)})); return {docs, size: docs.length}; };
+  function loadSaved(path){ try{ const o = JSON.parse(localStorage.getItem(SNAP + path) || "null"); return o && o.uid === UID && Array.isArray(o.docs) && o.full && o.sync ? o : null; }catch(_){ return null; } }
   const saveQ = {};
-  function saveSnap(path, s){ clearTimeout(saveQ[path]); saveQ[path] = setTimeout(() => { const run = () => { try{ localStorage.setItem(SNAP + path, JSON.stringify({uid: UID, t: Date.now(), docs: s.docs.map(d => [d.id, d.data()])})); }catch(_){ try{ localStorage.removeItem(SNAP + path); }catch(__){} } };
+  function save(path, L){ clearTimeout(saveQ[path]); saveQ[path] = setTimeout(() => { const run = () => { try{ localStorage.setItem(SNAP + path, JSON.stringify({uid: UID, full: L.full, sync: L.sync, docs: [...L.map]})); }catch(_){ try{ localStorage.removeItem(SNAP + path); }catch(__){} } };
     (window.requestIdleCallback || setTimeout)(run, {timeout: 4000}); }, 1500); }
+  const emit = L => { L.last = fakeSnap(L.map); L.cbs.forEach(cb => { try{ cb(L.last); }catch(e){ console.error(e); } }); };
   function live(path, col){ let L = LIVE[path];
-    if(!L){ L = LIVE[path] = {cbs:new Set(), errs:new Set(), last:loadSnap(path)};
-      L.unsub = col.onSnapshot(s => { if(!L.live){ L.live = 1; performance.mark("pr-live:" + path); } L.last = s; saveSnap(path, s); L.cbs.forEach(cb => { try{ cb(s); }catch(e){ console.error(e); } }); },
+    if(!L){ const sv = loadSaved(path), started = Date.now(), full = !sv || started - sv.full > FULL_EVERY;
+      L = LIVE[path] = {cbs:new Set(), errs:new Set(), map: new Map(sv ? sv.docs : []), full: sv ? sv.full : 0, sync: sv ? sv.sync : 0, last: null};
+      if(sv) L.last = fakeSnap(L.map);
+      const q = full ? col : col.where("_u", ">", sv.sync - SKEW);
+      L.unsub = q.onSnapshot(s => { if(!L.live){ L.live = 1; performance.mark("pr-live:" + path); }
+          if(full) L.map = new Map(s.docs.map(d => [d.id, d.data()])); else s.docs.forEach(d => L.map.set(d.id, d.data()));
+          if(full) L.full = started; L.sync = Date.now(); save(path, L); emit(L); },
         e => { delete LIVE[path]; L.errs.forEach(f => { try{ f(e); }catch(_){} }); }); }
     return (cb, err) => { L.cbs.add(cb); if(err) L.errs.add(err); if(L.last){ const s = L.last; queueMicrotask(() => { if(L.cbs.has(cb) && L.last === s) cb(s); }); }
       return () => { L.cbs.delete(cb); if(err) L.errs.delete(err); }; }; }
-  const wrapDb = db => ({ collection: p => { const path = pfx(p), c = db.collection(path); return Object.assign({}, c, {onSnapshot: (cb, err) => live(path, c)(cb, err)}); },
-    doc: p => db.doc(pfx(p)), batch: ops => db.batch(ops.map(o => ({...o, path: pfx(o.path)}))) });
+  // stamp every save with its time; a deletion is applied to the saved copy straight away
+  const stamp = d => d && typeof d === "object" ? {...d, _u: Date.now()} : d;
+  const forget = (path, id) => { const L = LIVE[path]; if(L && L.map.delete(id)){ save(path, L); emit(L); } };
+  const wrapDocRef = (path, id, r) => Object.assign({}, r, { set: d => r.set(stamp(d)), update: d => r.update(stamp(d)), delete: () => { forget(path, id); return r.delete(); } });
+  const splitPath = full => { const i = full.lastIndexOf("/"); return [full.slice(0, i), full.slice(i + 1)]; };
+  const wrapDb = db => ({
+    collection: p => { const path = pfx(p), c = db.collection(path);
+      return Object.assign({}, c, {onSnapshot: (cb, err) => live(path, c)(cb, err), doc: id => { const r = c.doc(id); return wrapDocRef(path, r.id, r); }}); },
+    doc: p => { const full = pfx(p), [cp, id] = splitPath(full); return wrapDocRef(cp, id, db.doc(full)); },
+    batch: ops => db.batch(ops.map(o => { const path = pfx(o.path); if(o.op === "delete"){ const [cp, id] = splitPath(path); forget(cp, id); return {...o, path}; } return {...o, path, data: stamp(o.data)}; })) });
   // start downloading a project the moment a finger touches its button (before the tap completes)
   window.PR.prefetch = async (cols) => { try{ const FB = await fbReady; await authed; const w = wrapDb(FB.db); cols.forEach(c => { const off = w.collection(c).onSnapshot(() => {}, () => {}); setTimeout(off, 0); }); }catch(_){} };
   window.PR.db = async () => wrapDb((await fbReady).db);
