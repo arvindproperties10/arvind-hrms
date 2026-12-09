@@ -2963,6 +2963,7 @@ html body button.lop-btn:hover{text-decoration:none}
 }
 html body button.lop-btn{min-height:0!important}
 html body button.lop-btn.lop-mini{display:none!important}
+html body button.pay-skip-btn{display:flex;width:max-content;margin:5px auto 0;height:22px;padding:0 9px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid currentColor}
 @media (max-width:760px){ html body button.lop-btn.lop-mini{display:flex!important} }
 /* LOP pop-up: always centred in the visible screen, list scrolls inside it */
 #overlay .modal.lop-modal{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;
@@ -4770,6 +4771,11 @@ const lateLopDays = n => Math.floor(n/3) * 0.5;
 // Payroll can excuse someone's late / short-hours deduction for a month (kept on that month's payroll run until it is finalized)
 const lateExcused = (id, ym) => !!S.runs[ym]?.excuse?.[id];
 const lateLopFor = (id, ym, n) => lateExcused(id, ym) ? 0 : lateLopDays(n);
+// Long leave: someone away more than 15 working days in a month (leave + absent) can be left out of that month's payroll
+const LONG_LEAVE = 15;
+const offDaysOf = p => Math.round(((p.leave||0) + Math.max(0, (p.lop||0) - (p.lateLop||0))) * 10) / 10;
+const paySkipped = (id, ym) => !!S.runs[ym]?.skip?.[id];
+const payOut = (r, ym) => runFinal(ym) ? !!r.p.skipped : paySkipped(r.e.id, ym);   // left out of this month's salary
 
 function distM(a, b, c, d){ const R = 6371000, r = x => x*Math.PI/180; const dl = r(c-a), dn = r(d-b); const h = Math.sin(dl/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function nearestPlace(lat, lng){ let best = null; for(const p of PLACES){ const d = distM(lat, lng, p.lat, p.lng); if(!best || d - p.r < best.d - best.p.r) best = {p, d}; } return best; }
@@ -5337,7 +5343,9 @@ payroll(){
   if(!UI.payMonth) UI.payMonth = today.slice(0,7);
   if(!isAdmin) return head("Payroll","") + `<div class="panel"><h2>Payroll is limited to editors</h2><p class="empty">Salary figures are visible only to the owner and editors of this page.</p></div>`;
   const ym = UI.payMonth, C = cfg(), run = S.runs[ym], final = runFinal(ym);
-  const rows = payList(ym);
+  const allRows = payList(ym), rows = allRows.filter(r => !payOut(r, ym));
+  const skippedIds = Object.entries(S.runs[ym]?.skip || {}).filter(([,v]) => v).map(([id]) => id);
+  const longAway = final ? [] : rows.filter(r => offDaysOf(r.p) > LONG_LEAVE);
   const T = rows.reduce((t,{p})=>{ for(const k of ["gross","lopAmt","net"]) t[k]=(t[k]||0)+(p[k]||0); return t; },{});
   const unm = final ? 0 : rows.reduce((s,r)=>s+(r.p.unmarked||0),0);
   const noSal = rows.filter(r=>!r.p.hasSalary).length;
@@ -5348,12 +5356,13 @@ payroll(){
   else {
     notes += `<div class="banner info"><span>Salary run due by <b>${fmtD(payDue(ym))}</b> &nbsp;${duePill(false, payDue(ym))}</span></div>`;
     if(noSal) notes += `<div class="banner"><span>${noSal} employee${noSal>1?"s have":" has"} no salary set. Open each one from Employees to enter their monthly pay.</span><a class="btn small" href="#employees">Go to employees</a></div>`;
+    if(longAway.length) notes += `<div class="banner"><span><b>Long leave:</b> ${longAway.map(r => `${esc(r.e.name)} (${offDaysOf(r.p)} days away)`).join(", ")} ${longAway.length>1?"were":"was"} away more than ${LONG_LEAVE} working days this month. Tap <b>Exclude</b> beside a name to leave them out of this month's payroll.</span></div>`;
     if(unm) notes += `<div class="banner"><span>${unm} working day${unm>1?"s":""} this month have no attendance mark. Unmarked days are paid in full.</span><a class="btn small" href="#attendance">Go to attendance</a></div>`;
   }
   return head("Payroll", `${monthName(ym)} · ${rows[0]?.p.working ?? 0} working days (Tuesdays off${(()=>{ const n = Object.keys(HOL).filter(d=>d.startsWith(ym) && parse(d).getDay()!==WEEKLY_OFF).length; return n ? `, ${n} company holiday${n>1?"s":""}` : ""; })()})`, tools) + notes +
    `<div class="tablewrap fill stickyhead"><table class="t-pay"><thead><tr><th>Employee</th><th class="num">Paid days</th><th class="num">LOP</th><th class="num">Monthly pay</th><th class="num">LOP deduction</th><th class="num">Net pay</th></tr></thead><tbody>
-   ${rows.map(({e,p})=>`<tr class="click" data-slip="${e.id}"><td>${who(e, e.dept)}</td><td class="num">${p.paid} / ${p.working}${p.lop?`<button type="button" class="pill bad lop-btn lop-mini" data-lop="${e.id}" data-ym="${ym}">LOP ${p.lop}</button>`:""}${p.lateWaived?`<button type="button" class="pill ok lop-btn lop-mini ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${p.lop}</button>`:"0"}${p.lateWaived?` <button type="button" class="pill ok lop-btn ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.hasSalary?inr(p.gross):`<span class="pill warn">Salary not set</span>`}</td><td class="num">${p.lopAmt?`−${inr(p.lopAmt)}`:"—"}</td><td class="num"><b>${inr(p.net)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No employees on the rolls this month.</td></tr>`}
-   </tbody>${rows.length?`<tfoot><tr><td>Total · ${rows.length} employees</td><td></td><td></td><td class="num">${inr(T.gross)}</td><td class="num">${T.lopAmt?`−${inr(T.lopAmt)}`:"—"}</td><td class="num">${inr(T.net)}</td></tr></tfoot>`:""}</table></div>
+   ${rows.map(({e,p})=>`<tr class="click" data-slip="${e.id}"><td>${who(e, e.dept)}</td><td class="num">${p.paid} / ${p.working}${!final && offDaysOf(p) > LONG_LEAVE ? `<button type="button" class="pill warn pay-skip-btn" data-act="pay-skip" data-id="${e.id}" data-ym="${ym}" data-on="1" title="Away ${offDaysOf(p)} working days this month. Leave them out of this month's payroll">Exclude</button>` : ""}${p.lop?`<button type="button" class="pill bad lop-btn lop-mini" data-lop="${e.id}" data-ym="${ym}">LOP ${p.lop}</button>`:""}${p.lateWaived?`<button type="button" class="pill ok lop-btn lop-mini ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.lop?`<button type="button" class="pill bad lop-btn" data-lop="${e.id}" data-ym="${ym}" title="See the dates">${p.lop}</button>`:"0"}${p.lateWaived?` <button type="button" class="pill ok lop-btn ex-pill" data-lop="${e.id}" data-ym="${ym}" title="Late / short-hours deduction excused">Excused</button>`:""}</td><td class="num">${p.hasSalary?inr(p.gross):`<span class="pill warn">Salary not set</span>`}</td><td class="num">${p.lopAmt?`−${inr(p.lopAmt)}`:"—"}</td><td class="num"><b>${inr(p.net)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No employees on the rolls this month.</td></tr>`}
+   </tbody>${rows.length?`<tfoot><tr><td>Total · ${rows.length} employees</td><td></td><td></td><td class="num">${inr(T.gross)}</td><td class="num">${T.lopAmt?`−${inr(T.lopAmt)}`:"—"}</td><td class="num">${inr(T.net)}</td></tr></tfoot>`:""}</table></div>${skippedIds.length ? `<div class="panel daypanel pay-skipped"><h2 class="grp-h">Left out of this month's payroll <span>${skippedIds.length}</span></h2>${skippedIds.map(id => { const r = allRows.find(x => x.e.id===id), nm = S.emps[id]?.name || r?.e.name || id; return `<div class="person"><span class="av">${esc(initials(nm))}</span><div class="ps-mid"><b>${esc(nm)}</b><small>${r && !final ? `Away ${offDaysOf(r.p)} working days · no salary this month` : "No salary this month · no payslip"}</small></div>${final ? "" : `<button type="button" class="btn small" data-act="pay-skip" data-id="${id}" data-ym="${ym}" data-on="0">Include again</button>`}</div>`; }).join("")}</div>` : ""}
    <p class="note">One day's pay is monthly pay ÷ the number of days in that month (30 or 31; 28 or 29 in February). Each loss-of-pay day takes off one day's pay; someone who joins or leaves mid-month is paid for each day on the rolls at the same rate. Absences, half days and leave beyond the paid-leave balance count as loss of pay. No PF, ESI or professional tax is deducted. Incentives are paid separately on the ${C.incDay}th. Select a row to see the payslip.</p>`;
 },
 
@@ -5863,7 +5872,7 @@ async function exportEmpPdf(btn){
   if(document.querySelector(".pdf-modal")) closeDrawer();
 }
 async function exportPayPdf(btn){
-  const ym = UI.payMonth, list = payList(ym); const fin = runFinal(ym);
+  const ym = UI.payMonth, fin = runFinal(ym), list = payList(ym).filter(r => !payOut(r, ym));
   const rows = list.map(({e,p}) => [e.code||"", e.name, e.dept||"", `${p.paid} / ${p.working}`, String(p.lop||0), p.gross ? rs(p.gross) : "Not set", p.lopAmt ? "- " + rs(p.lopAmt) : "-", rs(p.net)]);
   const sum = k => list.reduce((t,{p}) => t + (+p[k]||0), 0);
   await tablePdf({title:"PAYROLL", sub:`${monthName(ym)} · ${fin ? "Final" : "Draft"} · ${list.length} employees`, btn,
@@ -6038,7 +6047,7 @@ async function downloadSlip(id, btn, ymArg, rowArg){
 async function exportCsv(){
   const ym = UI.payMonth;
   const rows = [["Employee ID","Name","Role","Working days","Paid days","LOP","Monthly pay","LOP deduction","Net pay","Status"]];
-  payList(ym).forEach(({e,p}) => rows.push([e.code,e.name,e.dept,p.working,p.paid,p.lop,p.gross,p.lopAmt||0,p.net,runFinal(ym)?"Final":"Draft"]));
+  payList(ym).filter(r => !payOut(r, ym)).forEach(({e,p}) => rows.push([e.code,e.name,e.dept,p.working,p.paid,p.lop,p.gross,p.lopAmt||0,p.net,runFinal(ym)?"Final":"Draft"]));
   const csv = rows.map(r=>r.map(c=>{ const s=String(c??""); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; }).join(",")).join("\n");
   if(!downloads){ toast("Downloads aren't available in this view."); return; }
   try{ await downloads.save({filename:`arvind-payroll-${ym}.csv`, data:csv}); }catch(e){ if(e?.code!=="cancelled") toast("The file wasn't saved."); }
@@ -6066,9 +6075,9 @@ async function finalizeRun(btn){
   const ym = UI.payMonth;
   if(!finalArmed){ finalArmed = true; btn.textContent = "Click again to lock " + monthName(ym); setTimeout(()=>{ finalArmed=false; render(); }, 4000); return; }
   finalArmed = false; btn.disabled = true;
-  const rows = {}; payList(ym).forEach(({e,p}) => { rows[e.id] = {...p, name:e.name, code:e.code, dept:e.dept, designation:e.designation||""}; });
-  try{ await db.collection("data/hr/payruns").doc(ym).set({month:ym, status:"final", rows, ...(S.runs[ym]?.excuse ? {excuse:S.runs[ym].excuse} : {}), finalizedAt:new Date().toISOString(), by:myId});
-    await db.batch(Object.entries(rows).map(([id, r]) => { const e = S.emps[id] || {}; return {op:"set", path:`payslips/${id}_${ym}`, data:{...r, empId:id, ym, joined:e.joined||"", location:e.location||"", payDate:payDue(ym), publishedAt:new Date().toISOString()}}; }));
+  const rows = {}; payList(ym).forEach(({e,p}) => { rows[e.id] = {...p, ...(paySkipped(e.id, ym) ? {skipped:true} : {}), name:e.name, code:e.code, dept:e.dept, designation:e.designation||""}; });
+  try{ await db.collection("data/hr/payruns").doc(ym).set({month:ym, status:"final", rows, ...(S.runs[ym]?.excuse ? {excuse:S.runs[ym].excuse} : {}), ...(S.runs[ym]?.skip ? {skip:S.runs[ym].skip} : {}), finalizedAt:new Date().toISOString(), by:myId});
+    await db.batch(Object.entries(rows).filter(([, r]) => !r.skipped).map(([id, r]) => { const e = S.emps[id] || {}; return {op:"set", path:`payslips/${id}_${ym}`, data:{...r, empId:id, ym, joined:e.joined||"", location:e.location||"", payDate:payDue(ym), publishedAt:new Date().toISOString()}}; }));
     toast(`${monthName(ym)} payroll finalized · payslips published`); }catch(e){ fail(e); render(); }
 }
 const roleKey = e => isTL(e) ? "Team Leaders" : isTele(e.dept) ? "Tele Calling" : isSalesR(e.dept) ? "Sales Executives" : "Others";
@@ -6339,6 +6348,14 @@ document.addEventListener("click", async ev => {
   else if(a==="num-bulk-save") numBulkSave(t);
   else if(a==="num-del") numDelete(t);
   else if(a==="num-pdf") numPdf(t);
+  else if(a==="pay-skip"){ const id = t.dataset.id, ym = t.dataset.ym, on = t.dataset.on==="1", name = S.emps[id]?.name || "";
+    if(runFinal(ym)){ toast("This month is finalized. Reopen payroll to change it."); return; }
+    t.disabled = true;
+    try{ await mergeWrite("run/"+ym, db.collection("data/hr/payruns").doc(ym), {skip:{[id]: on ? {by:myId, at:new Date().toISOString()} : false}}, {month:ym, status:"open"});
+      S.runs[ym] = deepMerge(S.runs[ym] || {}, {skip:{[id]: on ? {by:myId} : false}}); render();
+      toast(on ? `${name} left out of ${monthName(ym)} payroll` : `${name} is back in ${monthName(ym)} payroll`);
+    }catch(e){ t.disabled = false; fail(e); }
+  }
   else if(a==="late-excuse"){ const id = t.dataset.id, ym = t.dataset.ym, on = t.dataset.on==="1", name = S.emps[id]?.name || "";
     if(runFinal(ym)){ toast("This month is finalized. Reopen payroll to change it."); return; }
     t.disabled = true;
