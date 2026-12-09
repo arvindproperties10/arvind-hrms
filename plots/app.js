@@ -1681,7 +1681,7 @@ vistara:`<svg class="ico ico-v" viewBox="0 0 48 48" aria-hidden="true"><rect cla
 document.addEventListener("pointerdown",e=>{const b=e.target.closest("#pickList .pick-btn[data-p],#projSwitch button[data-p]");if(!b||!window.PR||!PR.prefetch)return;const pj=PROJECTS.find(x=>x.id===b.dataset.p);if(pj)PR.prefetch(canWrite?[pj.plots,pj.details,pj.paid]:[pj.plots])},{passive:true});
 $("pickList").innerHTML=PROJECTS.map(p=>`<button class="pick-btn" data-p="${p.id}"><span class="ibox">${ICONS[p.id]||""}</span><span><b>${esc(p.name)}</b><span class="sub2">${esc(p.sub)}</span></span><span class="go" aria-hidden="true">→</span></button>`).join("");
 $("projSwitch").innerHTML=`<i class="thumb" id="swThumb"></i>`+PROJECTS.map(p=>`<button data-p="${p.id}" aria-pressed="false"><span class="sico">${ICONS[p.id]||""}</span><span class="lbl">${esc(p.name.replace(/^Arvind\s+/,""))}</span></button>`).join("");
-function moveThumb(){const b=$("projSwitch").querySelector('button[aria-pressed="true"]');if(!b)return;const t=$("swThumb");t.style.left=b.offsetLeft+"px";t.style.width=b.offsetWidth+"px";t.className="thumb "+b.dataset.p}
+function moveThumb(){const b=$("projSwitch").querySelector('button[aria-pressed="true"]');if(!b)return;const t=$("swThumb");t.style.left=b.offsetLeft+"px";t.style.width=b.offsetWidth+"px";t.style.top=b.offsetTop+"px";t.style.height=b.offsetHeight+"px";t.style.bottom="auto";t.className="thumb "+b.dataset.p}
 window.addEventListener("resize",moveThumb);
 $("pickList").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(b)openProject(b.dataset.p)});
 let swapping=false;
