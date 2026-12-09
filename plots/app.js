@@ -257,7 +257,7 @@ function renderSide0(){queueMicrotask(()=>{if(isPhone()&&curLv()===1){sizeSheet(
     side.innerHTML=`<div class="pd-head"><button class="backbtn" id="sideBack" type="button" aria-label="Back to updates">‹ Updates</button><div class="pd-no"><small>Plot</small>${p.plot}</div>
         <span class="pill p-${cls(p.status)}">${esc(p.status)}</span>
         <button class="xbtn" id="sideClose" aria-label="Close plot details">×</button></div>
-      <dl class="pd-grid">${row("Survey no.",esc(p.survey)||"—")}${row("Size",esc(p.size)||"—")}${row("Area",sqft(p.area))}${row("Facing",esc(p.facing)||"—")}${row("Buyer",esc(p.buyer)||"—")}</dl>`;
+      <dl class="pd-grid">${row("Survey no.",esc(p.survey)||"—")}${row("Size",esc(p.size)||"—")}${row("Area",sqft(p.area))}${row("Facing",esc(p.facing)||"—")}${row("Buyer",esc(p.buyer)||"—")}</dl>${p.status==="Agreement"||p.status==="Registered"?"":`<div class="pd-actions"><button class="btn" id="costBtn" type="button" title="Make a cost sheet for an enquiry" ${p.area?"":"disabled"}>⬇ Cost sheet</button></div>`}`;
     return;
   }
   const hist=p.history.slice().reverse();needNames(p.hmeta.map(m=>m&&m.by));const histShown=hist.filter(h=>!REQ_RE.test(txtOf(h)));
@@ -1361,7 +1361,7 @@ async function whoAmI(){
 // ask for the enquirer's name and SR value; these feed only the PDF
 let csFor=null;
 function openCostAsk(p){
-  if(!canWrite||!p.area||p.status==="Agreement"||p.status==="Registered")return;csFor=p.id;$("csPlot").textContent=p.plot;
+  if(!p.area||p.status==="Agreement"||p.status==="Registered")return;csFor=p.id;$("csPlot").textContent=p.plot;
   $("csSub").textContent=`${PROJ.name} · ${inr.format(p.area)} sq ft${p.size?" · "+p.size:""}`;
   $("csName").value=p.buyer||"";$("csSr").value=p.srValue||"";$("csMsg").textContent="";csPreview();
   $("csScrim").hidden=false;setTimeout(()=>$(p.buyer?"csSr":"csName").focus(),0);
@@ -1403,7 +1403,7 @@ function costHead(doc,right){
   doc.setTextColor(30,38,34);
 }
 async function costSheet(p,by){
-  if(!canWrite||!p.srValue||!p.area){toast("Add the SR value and area first");return}
+  if(!p.srValue||!p.area){toast("Add the SR value and area first");return}
   if(!by)by=await whoAmI();
   const btn=$("costBtn");if(btn){btn.disabled=true;btn.textContent="Preparing…"}
   try{
