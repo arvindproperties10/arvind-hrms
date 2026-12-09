@@ -4321,7 +4321,6 @@ team(){
   return head("Team", `${all.length} ${all.length===1 ? "person" : "people"} at Srigandha Properties`) +
     `<div class="teamsearch"><input type="search" id="teamQ" placeholder="Search name, role or team" value="${esc(UI.teamQ||"")}" autocomplete="off"></div>` +
     (keys.length ? keys.map(k => `<div class="panel daypanel"><h2 class="grp-h">${esc(k)} <span>${groups[k].length}</span></h2>${groups[k].sort((a,b)=>a.name.localeCompare(b.name)).map(card).join("")}</div>`).join("") : `<div class="panel"><p class="empty">No one matches that search.</p></div>`) +
-    spareHtml() +
     `<p class="hint">Pay, attendance and leave stay private.</p>`;
 },
 selftest(){
@@ -5035,26 +5034,6 @@ async function cleanupSelfies(){
     if(s.docs.length) await db.batch(s.docs.map(x => ({op:"delete", path:"selfies/"+x.id})));
   }catch(e){ console.warn("selfie cleanup", e); }
 }
-// company SIM numbers kept in reserve (config/app → spareNumbers); a number drops off the list once it is given to someone
-const digits10 = v => String(v||"").replace(/\D/g,"").slice(-10);
-function spareFree(){ const used = new Set(Object.values(S.emps).filter(e => e.status!=="Exited").map(e => digits10(e.companyPhone)).filter(Boolean)); return (APP.spareNumbers||[]).filter(n => !used.has(digits10(n))); }
-function spareHtml(){
-  if(!isStaffU()) return "";
-  const free = spareFree(), ed = isOwnerV || canEditView("attendance");
-  if(!free.length && !ed) return "";
-  return `<div class="panel daypanel"><h2 class="grp-h">Spare company numbers <span>${free.length}</span>${ed ? `<button class="btn small ghost" data-act="spare-open" style="margin-left:auto">Edit</button>` : ""}</h2>` +
-    (free.length ? free.map(n => `<div class="person"><span class="av">#</span><div class="ps-mid"><b>${esc(n)}</b><small>Not given to anyone yet</small></div><a class="ps-call" href="tel:${esc(digits10(n))}" aria-label="Call ${esc(n)}">📞</a></div>`).join("") : `<p class="empty">No spare numbers.</p>`) + `</div>`;
-}
-function spareDrawer(){
-  openDrawer(`<header><h3>Spare company numbers</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
-  <div class="body"><div class="field"><label for="spareList">One number per line</label><textarea id="spareList" rows="8">${esc((APP.spareNumbers||[]).join("\n"))}</textarea></div>
-  <p class="note" style="margin:0">A number disappears from the Team page once it is saved as someone's company number.</p></div>
-  <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="spare-save">Save</button></footer>`);
-}
-async function saveSpare(){
-  const list = [...new Set(($("#spareList")?.value||"").split(/[\s,\/]+/).map(digits10).filter(n => n.length===10))];
-  try{ await db.doc("config/app").set({...APP, spareNumbers:list, updatedAt:new Date().toISOString(), by:actorName()}); APP = {...APP, spareNumbers:list}; closeDrawer(); render(); toast("Spare numbers saved"); }catch(e){ fail(e); }
-}
 async function saveGoLive(){
   const v = $("#goLive")?.value || "";
   try{ await db.doc("config/app").set({...APP, goLive:v, updatedAt:new Date().toISOString(), by:actorName()}); closeDrawer(); toast(v ? `Absences are marked from ${fmtD(v)}` : "Automatic absent marking is off"); }catch(e){ fail(e); }
@@ -5687,7 +5666,7 @@ function empDrawer(id){
   const e = id ? {...S.emps[id]} : {code:nextCode(), status:"Active", dept:TELE_ROLES[0], location:LOCS[0], joined:today};
   const s = id ? (S.sal[id]||{}) : {pf:true};
   const ro = !canWrite ? "disabled" : "";
-  const fld = (k,l,type="text",v=e[k],extra="") => { const inp = `<input id="f_${k}" type="${type}" value="${esc(v??"")}" ${ro}${k==="companyPhone" ? ` list="spareNums"` : ""}>` + (k==="companyPhone" ? `<datalist id="spareNums">${spareFree().map(n => `<option value="${esc(n)}">`).join("")}</datalist>` : "");
+  const fld = (k,l,type="text",v=e[k],extra="") => { const inp = `<input id="f_${k}" type="${type}" value="${esc(v??"")}" ${ro}>`;
     return `<div class="field ${extra}"><label for="f_${k}">${l}</label>${type==="date" ? withReset(inp, "f_"+k, "", "Clear") : inp}</div>`; };
   const sel = (k,l,opts,v=e[k]) => `<div class="field"><label for="f_${k}">${l}</label><select id="f_${k}" ${ro}>${opts.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select></div>`;
   openDrawer(`<header><h3>${id?esc(e.name):"New employee"}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
@@ -6414,8 +6393,6 @@ document.addEventListener("click", async ev => {
   else if(a==="ci-today"||a==="ci-clear"){ UI.ciDate=today; render(); }
   else if(a==="golive-save") saveGoLive();
   else if(a==="golive-open") goLiveDrawer();
-  else if(a==="spare-open") spareDrawer();
-  else if(a==="spare-save") saveSpare();
   else if(a==="setup-open"){ gateMode="setup"; gateErr=""; render(); }
   else if(a==="setup-close"){ gateMode=""; gateErr=""; render(); }
   else if(a==="my-mprev"||a==="my-mnext"){ const n = shiftYm(UI.myMonth||today.slice(0,7), a==="my-mprev"?-1:1); if(n<=today.slice(0,7)){ UI.myMonth=n; render(); } }
