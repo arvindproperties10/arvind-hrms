@@ -5043,7 +5043,7 @@ function spareHtml(){
   const free = spareFree(), ed = isOwnerV || canEditView("attendance");
   if(!free.length && !ed) return "";
   return `<div class="panel daypanel"><h2 class="grp-h">Spare company numbers <span>${free.length}</span>${ed ? `<button class="btn small ghost" data-act="spare-open" style="margin-left:auto">Edit</button>` : ""}</h2>` +
-    (free.length ? `<p class="note" style="margin:0 0 8px">Company numbers not given to anyone yet. Pick one in the Company number box when adding or editing an employee.</p><div style="display:flex;flex-wrap:wrap;gap:8px">${free.map(n => `<a class="pill" href="tel:${esc(digits10(n))}" style="font-size:14px;padding:6px 12px">${esc(n)}</a>`).join("")}</div>` : `<p class="empty">No spare numbers.</p>`) + `</div>`;
+    (free.length ? free.map(n => `<div class="person"><span class="av">#</span><div class="ps-mid"><b>${esc(n)}</b><small>Not given to anyone yet</small></div><a class="ps-call" href="tel:${esc(digits10(n))}" aria-label="Call ${esc(n)}">📞</a></div>`).join("") : `<p class="empty">No spare numbers.</p>`) + `</div>`;
 }
 function spareDrawer(){
   openDrawer(`<header><h3>Spare company numbers</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
@@ -5310,7 +5310,7 @@ employees(){
     const contact = `${ph ? `<a class="ec-tel" href="tel:${esc(tel)}" onclick="event.stopPropagation()">📞 ${esc(ph)}</a>` : ""}${bd ? `<span class="ec-bd">🎂 ${bd}</span>` : ""}${e.bloodGroup ? `<span class="ec-bg" title="Blood group">🩸 ${esc(e.bloodGroup)}</span>` : ""}`;
     return `<tr class="click" data-emp="${e.id}"><td>${who(e)}${contact ? `<div class="emp-contact">${contact}</div>` : ""}</td><td class="code">${esc(e.code)}</td><td>${esc(e.dept)}</td><td>${isTL(e)?`<span class="pill sample">Leads ${Object.values(S.emps).filter(x=>x.reportsTo===e.id && x.status!=="Exited").length}</span>`:tl?esc(tl.name):`<span class="note">—</span>`}</td><td>${repName(e)?esc(repName(e)):`<span class="note">—</span>`}</td><td>${esc(e.location||"")}</td><td>${fmtD(e.joined)}</td>${isAdmin?`<td class="num">${g!=null?inr(g):"—"}</td>`:""}<td class="ec-col">${contact || `<span class="note">—</span>`}</td><td><span class="pill ${st==="Active"?"ok":st==="On notice"?"warn":"mute"}">${st}</span></td></tr>`; }).join("");
   return head("Employees", `${list.length} shown`, tools) +
-   `<div class="tablewrap fill stickyhead"><table class="t-emp"><thead><tr><th>Employee</th><th>Employee ID</th><th>Role</th><th>Team leader</th><th>Reporting authority</th><th>Location</th><th>Joined</th>${isAdmin?`<th class="num">Monthly pay</th>`:""}<th>Contact</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty">No employees match these filters.</td></tr>`}</tbody></table></div>` + spareHtml();
+   `<div class="tablewrap fill stickyhead"><table class="t-emp"><thead><tr><th>Employee</th><th>Employee ID</th><th>Role</th><th>Team leader</th><th>Reporting authority</th><th>Location</th><th>Joined</th>${isAdmin?`<th class="num">Monthly pay</th>`:""}<th>Contact</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty">No employees match these filters.</td></tr>`}</tbody></table></div>`;
 },
 
 attendance(){
