@@ -1328,7 +1328,7 @@ $("pdfBtn").onclick=exportPdf;
 /* ---- cost sheet (PDF) for one plot, with the accounts each part is paid into ---- */
 const ACC={
   arvind:{name:"Arvind Properties",no:"923020059965569",type:"Current Account",bank:"Axis Bank",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UTIB0003267"},
-  abhishek:{name:"Abhishek A",no:"920020001464242",type:"Current Account",bank:"Axis Bank",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UTIB0003267"},
+  abhishek:{name:"Akhilesh A",no:"924020001141138",type:"Current Account",bank:"Axis Bank",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UTIB0003267"},
   ashoka:{name:"Ashoka M.K.",no:"510101000655091",type:"Current Account",bank:"Union Bank of India",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UBIN0907723"},
   anantham:{name:"Anantham Gruham Developers Private Limited",no:"077221010000099",type:"Current Account",bank:"Union Bank of India",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UBIN0907723"},
   arnavod:{name:"Arvindarnavod Properties Private Limited",no:"077221010000171",type:"Current Account",bank:"Union Bank of India",branch:"Nagarbhavi 2nd Stage Branch",ifsc:"UBIN0907723"}
