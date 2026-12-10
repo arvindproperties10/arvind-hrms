@@ -350,6 +350,7 @@ function render(){renderSummary();renderList();renderActivity();renderSide();if(
 function setFacingOptions(v){const sel=$("fFacing");if(v&&![...sel.options].some(o=>o.value===v)){const o=document.createElement("option");o.textContent=v;sel.appendChild(o)}}
 let edOrig=null;
 // TEMPORARY while the owner fills in old records: set to false to restore the registered-plot lock and the mandatory fields
+const OPEN_EDIT=false;
 const REG_EDITORS=["vSu8w7uaUEPKcSIDwGM0Ll2qorq1"]; /* Akhilesh */ function canEditPlot(p){return canWrite&&!!p&&(p.status!=="Registered"||REG_EDITORS.includes(MY_ID))}
 function openEd(id){
   if(!canWrite)return;
