@@ -1186,7 +1186,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   const fbReady = new Promise(r => { if(window.FB) r(window.FB); else addEventListener("fb-ready", () => r(window.FB), {once:true}); });
   let ME = null, UID = null, authResolve, wasIn = false;
   // access level set by an administrator in the HRMS (Access control): none · view · edit · admin
-  const lvOf = m => !m || m.active === false || m.pending ? "none" : m.role === "owner" ? "admin" : (m.plotAccess || (m.noPlots ? "none" : "edit"));
+  const lvOf = m => !m || m.active === false || m.pending ? "none" : m.role === "owner" ? (["view","edit"].includes(m.plotAccess) ? m.plotAccess : "admin") : (m.plotAccess || (m.noPlots ? "none" : "edit"));
   const LV = (m) => lvOf(m === undefined ? ME : m); const authed = new Promise(r => authResolve = r); authed.then(() => performance.mark("pr-authed"));
   window.PR = {me: () => ME, uid: () => UID, fb: fbReady};
   const pfx = p => { const s = String(p).split("/").filter(Boolean); s[0] = "pr_" + s[0]; return s.join("/"); };

@@ -4013,7 +4013,7 @@ function homeView(){
   const logo = document.querySelector(document.body.classList.contains("dark") ? ".logo-dark" : ".logo-full:not(.logo-dark)");
   const hrDesc = isStaffU() ? (isOwnerV ? "Employees, attendance, leave, payroll and incentives" : SECTIONS.filter(([k]) => canSee(k)).map(([,l]) => l).join(" · ")) : "Check in, your attendance, leave and payslips";
   const card = (k) => k==="hrms" ? `<a class="hub-card c-hr" href="#hrms"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5c1.6.8 2.6 2.6 3 5.5"/></svg></span><span class="hub-t"><b>HRMS</b><small>${esc(hrDesc)}</small></span><span class="hub-go" aria-hidden="true">›</span></a>`
-    : k==="plots" ? `<a class="hub-card c-pl" href="plots/"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9.5h18M9.5 3v18M15 9.5V21"/></svg></span><span class="hub-t"><b>Plot Register${isOwnerV ? "" : `<em class="hub-badge">${PL_BADGE[plotLvl(ME)]||""}</em>`}</b><small>Lakeview, Vistara and Vruksha plot maps, buyers and status</small></span><span class="hub-go" aria-hidden="true">›</span></a>`
+    : k==="plots" ? `<a class="hub-card c-pl" href="plots/"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9.5h18M9.5 3v18M15 9.5V21"/></svg></span><span class="hub-t"><b>Plot Register${isOwnerV && plotLvl(ME)==="admin" ? "" : `<em class="hub-badge">${PL_BADGE[plotLvl(ME)]||""}</em>`}</b><small>Lakeview, Vistara and Vruksha plot maps, buyers and status</small></span><span class="hub-go" aria-hidden="true">›</span></a>`
     : `<a class="hub-card c-ac" href="#master"><span class="hub-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8l7.5 3v5.5c0 4.8-3.2 8.2-7.5 9.9-4.3-1.7-7.5-5.1-7.5-9.9V5.8z"/><path d="M8.6 12l2.4 2.4 4.4-4.6"/></svg></span><span class="hub-t"><b>Access control<em class="hub-badge">Admins only</em></b><small>Who can open what in the HRMS and the Plot Register</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
   return `<div class="hub">
     <img class="hub-logo" src="${logo?logo.src:""}" alt="Srigandha Properties">
@@ -4024,7 +4024,7 @@ function homeView(){
 }
 // ---------- master access control (administrators only: who can open what in the HRMS and the Plot Register) ----------
 const PLOT_LEVELS = [["none","No access"],["view","View only"],["edit","Edit"],["admin","Admin"]];
-function plotLvl(u){ if(!u) return "none"; if(u.role==="owner") return "admin"; if(u.active===false) return "none"; return u.plotAccess || (u.noPlots ? "none" : "edit"); }
+function plotLvl(u){ if(!u) return "none"; if(u.role==="owner") return ["view","edit"].includes(u.plotAccess) ? u.plotAccess : "admin"; if(u.active===false) return "none"; return u.plotAccess || (u.noPlots ? "none" : "edit"); }
 function hrType(u){ return u.role==="owner" ? "admin" : u.role==="staff" ? (u.manager ? "manager" : "staff") : "employee"; }
 const HR_TYPES = [["admin","Administrator"],["manager","Manager"],["staff","Office staff"],["employee","Employee"]];
 const HR_TYPE_SUM = {admin:"Everything, including pay, incentives and this page", manager:"Sees everyone · approves leave · no pay", employee:"Own check-in, attendance, leave and payslips"};
@@ -4048,7 +4048,7 @@ function masterView(){
       <td><div class="who"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}${me?` <span class="pill mute">You</span>`:""}</b><small><span class="code">${loginTxt(u)}</span>${u.title||S.emps[u.empId]?.designation?` · ${esc(u.title||S.emps[u.empId]?.designation)}`:""}</small></div></div></td>
       <td>${me ? `<span class="mc-fixed">Administrator</span>` : `<select class="mc-type" data-mctype="${u.uid}" aria-label="HRMS login type for ${esc(u.name)}">${opt(HR_TYPES, t, v => v==="employee" && !u.empId)}</select>`}</td>
       <td>${hrCell(u)}</td>
-      <td>${t==="admin" ? `<span class="mc-fixed pl-admin">Admin</span>` : `<select class="mc-pl pl-${pl}" data-mcplot="${u.uid}" aria-label="Plot Register access for ${esc(u.name)}" ${off?"disabled":""}>${opt(PLOT_LEVELS, pl)}</select>`}</td>
+      <td>${t==="admin" ? (u.role==="owner" ? `<select class="mc-pl pl-${pl}" data-mcplot="${u.uid}" aria-label="Plot Register access for ${esc(u.name)}">${opt(PLOT_LEVELS.filter(x=>x[0]!=="none"), pl)}</select>` : `<span class="mc-fixed pl-admin">Admin</span>`) : `<select class="mc-pl pl-${pl}" data-mcplot="${u.uid}" aria-label="Plot Register access for ${esc(u.name)}" ${off?"disabled":""}>${opt(PLOT_LEVELS, pl)}</select>`}</td>
       <td>${me ? `<span class="tag ok">Active</span>` : `<button type="button" class="switch mc-sw" role="switch" aria-checked="${!off}" aria-label="Login for ${esc(u.name)}" data-act="mc-on" data-uid="${u.uid}"><span class="knob"></span></button>`}</td>
     </tr>`; };
   const fb = (k,l) => `<button type="button" data-act="mc-f" data-f="${k}" aria-pressed="${f===k}">${l}</button>`;
@@ -4065,7 +4065,7 @@ function masterView(){
     <div class="tablewrap fill stickyhead"><table class="t-mc"><thead><tr><th>Login</th><th>HRMS type</th><th>HRMS sections</th><th>Plot Register</th><th>Login on</th></tr></thead><tbody>${list.map(row).join("") || `<tr><td colspan="5" class="empty">No one matches.</td></tr>`}</tbody></table></div>
     <p class="hint">Changes save straight away. Someone already using an app gets the new access when they next open or refresh it. To add or delete logins and reset passwords, use <a href="#access">Users &amp; access</a>.</p>`;
 }
-async function mcSetPlot(uid, lv){ const u = USERS[uid]; if(!u || u.role==="owner") return;
+async function mcSetPlot(uid, lv){ const u = USERS[uid]; if(!u || (u.role==="owner" && lv==="none")) return;
   await setUserField(uid, {plotAccess:lv, noPlots: lv==="none"}, `${u.name}: Plot Register ${PLOT_LEVELS.find(x=>x[0]===lv)[1].toLowerCase()}`); render(); }
 async function mcSetType(uid, t, sel){ const u = USERS[uid]; if(!u || uid===ME.uid) return; const cur = hrType(u); if(t===cur) return;
   if((t==="admin" || cur==="admin") && mcArmed!==uid+t){ mcArmed = uid+t; sel.value = cur; toast(t==="admin" ? `Choose Administrator again to give ${u.name} full access to everything` : `Choose again to remove ${u.name}'s administrator access`); setTimeout(()=>{ if(mcArmed===uid+t) mcArmed=""; }, 6000); return; }
