@@ -266,7 +266,7 @@ function renderSide0(){queueMicrotask(()=>{if(isPhone()&&curLv()===1){sizeSheet(
       <button class="xbtn" id="sideClose" aria-label="Close plot details">×</button></div>
     <dl class="pd-grid">${row("Survey no.",esc(p.survey)||"—")}${row("Size",esc(p.size)||"—")}${row("Area",sqft(p.area))}${row("Facing",esc(p.facing)||"—")}${row("Buyer",esc(p.buyer)||"—")}${row("Phone",esc(p.phone)||"—")}${p.exec||p.tele||p.tl?row("Team leader",esc(p.tl)||"—")+row("Executive",esc(p.exec)||"—")+row("Telecaller",esc(p.tele)||"—"):""}${row("SR value",p.srValue?rupee(p.srValue):"—")}${dateRows(p,row)}</dl>
     ${payBlockHTML(p)}
-    <div class="pd-actions">${canEditPlot(p)?`<button class="btn primary" id="sideEdit">Edit plot</button>`:`<span class="lockn">🔒 Registered — only the owner can edit this plot</span>`}${p.status==="Agreement"||p.status==="Registered"?"":`<button class="btn" id="costBtn" type="button" title="Make a cost sheet for an enquiry" ${p.area?"":"disabled"}>⬇ Cost sheet</button>`}</div>
+    <div class="pd-actions">${canEditPlot(p)?`<button class="btn primary" id="sideEdit">Edit plot</button>`:`<span class="lockn">🔒 Registered — only Akhilesh can edit this plot</span>`}${p.status==="Agreement"||p.status==="Registered"?"":`<button class="btn" id="costBtn" type="button" title="Make a cost sheet for an enquiry" ${p.area?"":"disabled"}>⬇ Cost sheet</button>`}</div>
     <div class="pd-hist"><div class="hist-h"><h2>Update history</h2>${isOwnerUser&&hist.length?`<button class="delall" type="button" id="delAllHist">Delete all</button>`:""}</div>${hist.length?hist.map((h,i)=>{if(REQ_RE.test(txtOf(h)))return "";const m=h.match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);const mt=metaOf(p,p.history.length-1-i);return `<div class="hentry ${isOwnerUser?"hrow":""}" data-flash="${p.plot}"><time>${esc(m?fmtD(m[1]):"")}</time><span>${esc(m?m[2]:h)}${mt?`<small class="by">${esc(byline(mt,p))}</small>`:""}</span>${isOwnerUser?`<button class="delh" type="button" data-del-idx="${p.history.length-1-i}" aria-label="Delete this update" title="Delete this update">×</button>`:""}</div>`}).join(""):`<p class="hint">No updates for this plot yet.</p>`}</div>`;
 }
 /* owner only: delete updates (two taps to confirm) */
@@ -350,13 +350,11 @@ function render(){renderSummary();renderList();renderActivity();renderSide();if(
 function setFacingOptions(v){const sel=$("fFacing");if(v&&![...sel.options].some(o=>o.value===v)){const o=document.createElement("option");o.textContent=v;sel.appendChild(o)}}
 let edOrig=null;
 // TEMPORARY while the owner fills in old records: set to false to restore the registered-plot lock and the mandatory fields
-const OPEN_EDIT=false;
-const OPEN_REG=true; /* TEMPORARY: team leaders may edit Registered plots */
-function canEditPlot(p){return canWrite&&!!p&&(p.status!=="Registered"||isOwnerUser||OPEN_EDIT||OPEN_REG)}
+const REG_EDITORS=["vSu8w7uaUEPKcSIDwGM0Ll2qorq1"]; /* Akhilesh */ function canEditPlot(p){return canWrite&&!!p&&(p.status!=="Registered"||REG_EDITORS.includes(MY_ID))}
 function openEd(id){
   if(!canWrite)return;
   const p=plots.find(x=>x.id===id);if(!p)return;
-  if(!canEditPlot(p)){toast("Registered plots can only be changed by the owner");return}current=p.id;
+  if(!canEditPlot(p)){toast("Registered plots can only be changed by Akhilesh");return}current=p.id;
   bulkIds=null;$("editor").classList.remove("bulk");keepOpt(false);$("edSave").textContent="Save";["fBuyer","fPhone","fSr"].forEach(k=>$(k).placeholder="");
   $("clearNote").textContent="This cancels the booking. The buyer, phone and SR value will be cleared when you save, and the history will keep a note of the cancelled booking.";
   $("edTitle").innerHTML=`Plot <span id="edNo"></span>`;
@@ -937,7 +935,7 @@ function setPlotLabels(byN){
 
 /* ---- bulk update: pick several plots and change them together (editors) ---- */
 function toggleMulti(n){
-  {const p=plots.find(x=>x.plot===n);if(p&&!canEditPlot(p)&&!multi.has(n)){toast("Registered plots can only be changed by the owner");return}}
+  {const p=plots.find(x=>x.plot===n);if(p&&!canEditPlot(p)&&!multi.has(n)){toast("Registered plots can only be changed by Akhilesh");return}}
   if(!canWrite)return;
   if(!multi.size&&state.sel!=null&&state.sel!==n)multi.add(state.sel);
   if(state.sel!=null){state.sel=null;renderSide()}
