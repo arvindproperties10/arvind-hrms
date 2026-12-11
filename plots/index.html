@@ -63,7 +63,11 @@ body .projswitch button:hover{box-shadow:0 3px 8px -3px var(--pc)}
 body .projswitch button[aria-pressed="true"]:hover{box-shadow:none}
 body .projswitch button[aria-pressed="true"]{border-color:transparent;background:transparent;color:#fff;box-shadow:none}
 body .projswitch .thumb{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pc,#000),0 4px 10px -4px var(--pc,#000)}
-body .projswitch button .sico{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pc)}
+body .projswitch button .sico{box-shadow:inset 0 0 0 2px var(--pc)}
+body .projswitch button[aria-pressed="true"] .sico{box-shadow:inset 0 0 0 2px #fff}
+body .projswitch{padding:5px}
+body .projswitch button:last-child{border-right:2px solid var(--pc)}
+body .projswitch button[aria-pressed="true"]:last-child{border-right-color:transparent}
 </style>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
 /* start-screen speed-ups */
