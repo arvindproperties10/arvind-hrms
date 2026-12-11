@@ -391,6 +391,9 @@ function setPerson(id,v){const el=$(id),list=id==="fExec"?EXECUTIVES:TELECALLERS
 const OWNER_TL="Akhilesh A";
 // team leaders whose bookings have no executive or telecaller of ours: the owner and the outside marketing agency
 const NO_STAFF=["Akhilesh A","Marketing Team"];const noStaff=t=>NO_STAFF.includes(t);const TEAM_LEADERS=PREPARERS_NAMES();function PREPARERS_NAMES(){return ["Akhilesh A","Gowri V","Marketing Team","Venkatesh R"]}
+const STAFF_TEAM={};function mergeStaff(list){if(!Array.isArray(list))return;const add=(arr,names)=>{let ch=false;names.forEach(n=>{if(n&&!arr.includes(n)){arr.push(n);ch=true}});if(!ch)return;const w=arr[0]===WALKIN?arr.shift():null;arr.sort((a,b)=>a.localeCompare(b));if(w)arr.unshift(w)};const role=x=>(x.dept+" "+x.designation).toLowerCase();add(TELECALLERS,list.filter(x=>/tele/.test(role(x))).map(x=>x.name));add(EXECUTIVES,list.filter(x=>/(^|\s)sales/.test(role(x))&&!/team lead/.test(role(x))).map(x=>x.name));add(TEAM_LEADERS,list.filter(x=>/team lead/.test(role(x))).map(x=>x.name));list.forEach(x=>{if(x.team)STAFF_TEAM[x.name]=x.team});try{const s=document.getElementById("fTl");if(s)TEAM_LEADERS.forEach(n=>{if(![...s.options].some(o=>o.value===n)){const o=document.createElement("option");o.textContent=n;s.appendChild(o)}})}catch(_){}try{const ed=document.getElementById("editor");if(ed&&!ed.hidden)fillPeople(!!bulkIds)}catch(_){}}
+try{mergeStaff(JSON.parse(localStorage.getItem("pr-hrdir")||"null"))}catch(_){}
+if(window.PR&&PR.staff)PR.staff().then(mergeStaff).catch(()=>{});
 let myTL="",tlTouched=false;
 function myTeamLeader(){if(isOwnerUser){myTL=OWNER_TL;tlAuto();return Promise.resolve()}return whoAmI().then(w=>{myTL=w&&TEAM_LEADERS.includes(w.name)?w.name:"";tlAuto()}).catch(()=>{})}
 // a status change defaults to the editor's own team (Gowri or Venkatesh); other edits keep the plot's team leader

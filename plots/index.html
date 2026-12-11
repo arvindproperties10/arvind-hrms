@@ -1232,6 +1232,12 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   // start downloading a project the moment a finger touches its button (before the tap completes)
   window.PR.prefetch = async (cols) => { try{ const FB = await fbReady; await authed; const w = wrapDb(FB.db); cols.forEach(c => { const off = w.collection(c).onSnapshot(() => {}, () => {}); setTimeout(off, 0); }); }catch(_){} };
   window.PR.db = async () => wrapDb((await fbReady).db);
+  // HRMS staff directory (current employees: name, role, team) so the Plot Register's people lists follow the HRMS automatically
+  window.PR.staff = async () => { const FB = await fbReady; await authed;
+    const q = await FB.db.collection("directory").get();
+    const list = q.docs.map(d => { const x = d.data(); return {name:x.name||"", designation:x.designation||"", dept:x.dept||"", team:x.team||""}; }).filter(x => x.name);
+    try{ localStorage.setItem("pr-hrdir", JSON.stringify(list)); }catch(_){}
+    return list; };
   // names of people shown in a plot's history: imported names + everyone who has opened this app
   let NAMEBOOK = null;
   async function names(){ if(NAMEBOOK) return NAMEBOOK; const FB = await fbReady; NAMEBOOK = {};
@@ -1308,7 +1314,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=a00ce104dd"></script>
+<script src="app.js?v=417c894d34"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */
