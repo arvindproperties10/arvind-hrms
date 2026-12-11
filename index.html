@@ -3610,7 +3610,7 @@ async function syncDirectory(){
 // ---------- rendering ----------
 let raf = 0;
 function render(){ LEDGER = {}; bumpIdx(); if(raf) return; raf = requestAnimationFrame(()=>{ raf=0; draw(); }); }
-const RO_ALLOW = '#attDate,#payMonth,#incMonth,#regDate,[data-reset="payMonth"],[data-reset="incMonth"],[data-act$="-prev"],[data-act$="-next"],[data-act$="-today"],[data-incslide],[data-incopen],[data-act="close"],[data-act="export"],[data-act="inc-export"],#empQ,#empDept,#empStatus,#empTeam,[data-lf],#incDoneBtn,[data-slip],[data-emp],[data-go]';
+const RO_ALLOW = '#attDate,#payMonth,#incMonth,#regDate,[data-reset="payMonth"],[data-reset="incMonth"],[data-act$="-prev"],[data-act$="-next"],[data-act$="-today"],[data-incslide],[data-incopen],[data-act="close"],[data-act="export"],[data-act="pay-dl-pdf"],[data-act="pay-dl-xlsx"],[data-act="inc-export"],#empQ,#empDept,#empStatus,#empTeam,[data-lf],#incDoneBtn,[data-slip],[data-emp],[data-go]';
 // minimal blue-glass steppers for number boxes (replace the browser's own spinner)
 const STEP_UP = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg>', STEP_DN = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg>';
 function enhanceNumbers(root){
@@ -5349,7 +5349,7 @@ payroll(){
   const T = rows.reduce((t,{p})=>{ for(const k of ["gross","lopAmt","net"]) t[k]=(t[k]||0)+(p[k]||0); return t; },{});
   const unm = final ? 0 : rows.reduce((s,r)=>s+(r.p.unmarked||0),0);
   const noSal = rows.filter(r=>!r.p.hasSalary).length;
-  const tools = `${monthBar(ym, "pay")}<button class="btn" data-act="settings">Payroll settings</button><button class="btn" data-act="export">Export PDF</button>` +
+  const tools = `${monthBar(ym, "pay")}<button class="btn" data-act="settings">Payroll settings</button><button class="btn" data-act="export">Download ▾</button>` +
     (final ? `<button class="btn" data-act="run-reopen">Reopen</button>` : `<button class="btn primary" data-act="run-final" ${rows.length?"":"disabled"}>Finalize payroll</button>`);
   let notes = "";
   if(final) notes += `<div class="banner info"><span><span class="pill ok">Finalized</span>&nbsp; Locked on ${fmtD(run.finalizedAt.slice(0,10))}. Later attendance or leave changes won't alter these figures. Reopen to recalculate.</span></div>`;
@@ -6044,6 +6044,50 @@ async function downloadSlip(id, btn, ymArg, rowArg){
   finally{ if(btn && btn.isConnected){ btn.disabled = false; btn.textContent = "Download payslip"; } }
 }
 
+// ---------- payroll download: choose PDF or Excel ----------
+function payDlDrawer(){
+  const ym = UI.payMonth, n = payList(ym).filter(r => !payOut(r, ym)).length;
+  openDrawer(`<header><h3>Download payroll</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  <div class="body"><p class="note" style="margin:0 0 12px">${esc(monthName(ym))} · ${runFinal(ym) ? "Final" : "Draft"} · ${n} employee${n===1?"":"s"}</p>
+    <div style="display:grid;gap:10px">
+      <button class="btn" data-act="pay-dl-pdf" style="justify-content:flex-start;padding:14px 16px;text-align:left"><b style="font-size:15px">PDF</b>&nbsp;&nbsp;<span class="note" style="margin:0">To print or share</span></button>
+      <button class="btn" data-act="pay-dl-xlsx" style="justify-content:flex-start;padding:14px 16px;text-align:left"><b style="font-size:15px">Excel</b>&nbsp;&nbsp;<span class="note" style="margin:0">To work with the numbers (.xlsx)</span></button>
+    </div></div>`);
+}
+let XLSXLIB = null;
+async function loadXlsx(){
+  if(XLSXLIB) return XLSXLIB;
+  if(!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("load")); document.head.appendChild(sc); });
+  XLSXLIB = window.XLSX; return XLSXLIB;
+}
+async function exportPayXlsx(btn){
+  const ym = UI.payMonth, fin = runFinal(ym), list = payList(ym).filter(r => !payOut(r, ym));
+  if(btn){ btn.disabled = true; }
+  try{
+    const X = await loadXlsx();
+    const head = ["Employee ID","Name","Role","Working days","Paid days","LOP days","Monthly pay (Rs)","LOP deduction (Rs)","Net pay (Rs)"];
+    const rows = list.map(({e,p}) => [e.code||"", e.name||"", e.dept||"", +p.working||0, +p.paid||0, +p.lop||0, +p.gross||0, +p.lopAmt||0, +p.net||0]);
+    const n = rows.length, first = 4, last = first + n - 1;
+    const aoa = [[`Srigandha Properties · Payroll · ${monthName(ym)} (${fin ? "Final" : "Draft"})`], [], head, ...rows];
+    const ws = X.utils.aoa_to_sheet(aoa);
+    if(n){ // totals row with live formulas
+      const tr = last + 1;
+      X.utils.sheet_add_aoa(ws, [["", "Total"]], {origin:`A${tr}`});
+      ["G","H","I"].forEach(c => { ws[`${c}${tr}`] = {t:"n", f:`SUM(${c}${first}:${c}${last})`}; });
+      ws["!ref"] = `A1:I${tr}`;
+      for(let r = first; r <= tr; r++) ["G","H","I"].forEach(c => { if(ws[`${c}${r}`]) ws[`${c}${r}`].z = "#,##0"; });
+    }
+    ws["!cols"] = [{wch:12},{wch:26},{wch:26},{wch:13},{wch:11},{wch:10},{wch:17},{wch:18},{wch:15}];
+    ws["!merges"] = [{s:{r:0,c:0}, e:{r:0,c:8}}];
+    ws["!autofilter"] = {ref:`A3:I${Math.max(3,last)}`};
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, `Payroll ${ym}`);
+    const out = X.write(wb, {bookType:"xlsx", type:"array"});
+    if(!downloads){ toast("Downloads aren't available in this view."); return; }
+    await downloads.save({filename:`srigandha-payroll-${ym}.xlsx`, data:new Blob([out], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});
+    closeDrawer(); toast("Excel file saved");
+  }catch(e){ if(e?.code!=="cancelled") toast("Couldn't make the Excel file. Check your connection and try again."); }
+  finally{ if(btn && btn.isConnected) btn.disabled = false; }
+}
 async function exportCsv(){
   const ym = UI.payMonth;
   const rows = [["Employee ID","Name","Role","Working days","Paid days","LOP","Monthly pay","LOP deduction","Net pay","Status"]];
@@ -6372,7 +6416,9 @@ document.addEventListener("click", async ev => {
   else if(a==="punch-in"||a==="punch-out"){ t.disabled=true; await punch(a==="punch-in"?"in":"out"); render(); }
   else if(a==="reg-prev"||a==="reg-next"){ const s=stepDay(UI.regDate, a==="reg-prev"?-1:1); UI.regDate = s>today ? today : s; render(); }
   else if(a==="reg-today"){ UI.regDate=today; render(); }
-  else if(a==="export") exportPayPdf(t);
+  else if(a==="export") payDlDrawer();
+  else if(a==="pay-dl-pdf"){ closeDrawer(); exportPayPdf(); }
+  else if(a==="pay-dl-xlsx") exportPayXlsx(t);
   else if(a==="emp-pdf") empPdfModal();
   else if(a==="emp-pdf-go") exportEmpPdf(t);
   else if(a==="pdf-all") document.querySelectorAll("#pdfOpts input").forEach(x => x.checked = true);
