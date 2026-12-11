@@ -381,10 +381,10 @@ function fmtD(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?`$
 function dateRows(p,row){if(p.status==="Available")return "";const seq=p.status==="On hold"?["On hold"]:["Booked","Agreement","Registered"].slice(0,["Booked","Agreement","Registered"].indexOf(p.status)+1);return seq.filter(s=>p.dates&&p.dates[s]).map(s=>row(DATE_ROW[s],esc(fmtD(p.dates[s])))).join("")}
 const BK_SHOW=["Booked","Agreement","Registered"];
 // the only names the team can pick
-const EXECUTIVES=["Basavaraju D R","Deepu G V","Dharanesh H S","Hitesh","Kishan","Kishor P","Raghu N","Rahul R","Santhosh","Shivaprasad B","Vinay"];
+const EXECUTIVES=["Basavaraju D R","Deepu G V","Dharanesh H S","Hitesh","Kishan","Kishor P","Nandakumar D","Raghu N","Rahul R","Santhosh","Shivaprasad B","Vinay"];
 // a walk-in customer came without a telecaller: "Walk-in" stands in their place
 const WALKIN="Walk-in";
-const TELECALLERS=[WALKIN,"Aishwarya M","Anusha","Ashwini R","Chandana T","Dhakshayini R","Harshitha Sandikeri","Manasa","Manuja M","Prathima N","Sangeetha","Shalini","Soundarya"];
+const TELECALLERS=[WALKIN,"Aishwarya M","Anusha","Ashwini R","Bhavani M","Chandana T","Dhakshayini R","Harshitha Sandikeri","Manasa","Manuja M","Prathima N","Sangeetha","Shalini","Soundarya","Supriya R","Yashodha S D"];
 function fillPeople(bulk){[["fExec",EXECUTIVES],["fTele",TELECALLERS]].forEach(([id,list])=>{const el=$(id),cur=el.value;
   el.innerHTML=`<option value="">${bulk?"Keep as is":"Choose…"}</option>`+list.map(n=>`<option value="${esc(n)}">${n===WALKIN?"Walk-in (no telecaller)":esc(n)}</option>`).join("")+(cur&&!list.includes(cur)?`<option>${esc(cur)}</option>`:"");el.value=cur})}
 function setPerson(id,v){const el=$(id),list=id==="fExec"?EXECUTIVES:TELECALLERS;if(v&&!list.includes(v)){fillPeople(!!bulkIds);el.insertAdjacentHTML("beforeend",`<option>${esc(v)}</option>`)}el.value=v||""}
