@@ -3092,7 +3092,15 @@ html.lg body.dark .tt-win .pill.ok{background:rgba(48,209,88,.18)!important;colo
 .lop-why .lop-ex{display:block;margin-top:6px}.lop-waived .lop-amt{color:var(--ok,#1a7f37)}.ex-pill{margin-left:4px}
 /* Company numbers */
 .sumstrip.four{grid-template-columns:repeat(4,1fr)}
-.t-num .num-no{font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap}.t-num .num-lbl{display:block;font-size:12px;opacity:.65}
+.t-num .num-no{font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap}
+/* company numbers: every column reads from the left edge; plan amounts line up on the right */
+html body table.t-num th,html body table.t-num td,html body table.t-num td *{text-align:left!important}
+html body table.t-num td{vertical-align:middle}
+html body table.t-num th:nth-child(5),html body table.t-num td:nth-child(5){text-align:right!important}
+html body table.t-num td:nth-child(3),html body table.t-num td:nth-child(4),html body table.t-num td:nth-child(6){white-space:nowrap}
+html body table.t-num td .who,html body table.t-num td .ps-who,html body table.t-num td > div{justify-content:flex-start!important;margin-left:0!important}
+html body table.t-num th .th-in,html body table.t-num th > button,html body table.t-num th > span{justify-content:flex-start!important}
+html body table.t-num th:nth-child(5) > *{justify-content:flex-end!important}.t-num .num-lbl{display:block;font-size:12px;opacity:.65}
 .num-sum{margin-bottom:12px}.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.filters #numQ{flex:1 1 220px;min-height:38px;border-radius:999px;padding:0 14px}
 .filters .seg{flex-wrap:wrap}
 @media (max-width:760px){
