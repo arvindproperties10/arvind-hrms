@@ -6272,7 +6272,7 @@ function topPerformers(ym){
   for(const tl of leaders()){
     const team = members.filter(e => teamOf(ym,e)===tl.id && roleKey(e)==='Tele Calling'); if(!team.length) continue;   // the team bonus is for tele callers only
     const pick = doc.top?.[tl.id];
-    if(pick && pick!=="auto"){ if(team.some(e=>e.id===pick)) out[pick] = tl.id; continue; }
+    if(pick && pick!=="auto" && team.some(e=>e.id===pick)){ out[pick] = tl.id; continue; }   // a pick that isn't a tele caller in this team falls back to automatic
     const score = e => { const b = incBase(ym, e.id); return (+b.visits||0)*1e9 + (+b.sqft||0); };
     let best = 0; team.forEach(e => { best = Math.max(best, score(e)); });
     if(best > 0) team.filter(e => score(e)===best).forEach(e => out[e.id] = tl.id);
