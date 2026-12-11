@@ -2963,6 +2963,10 @@ html body button.lop-btn:hover{text-decoration:none}
 }
 html body button.lop-btn{min-height:0!important}
 html body button.lop-btn.lop-mini{display:none!important}
+.pcard .sqlink{cursor:pointer;border-radius:8px;padding:0 4px;margin:0 -4px}.pcard .sqlink:hover{background:rgba(0,113,227,.08)}.pcard .sqlink span{color:var(--accent,#0071e3)}
+button.sqlink{cursor:pointer;border:0;font:inherit}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent,#0071e3);font:inherit;font-weight:600;cursor:pointer}
+.sqmodal{max-width:760px!important;width:min(760px,96vw)!important}.sqbreak td,.sqbreak th{white-space:nowrap}
 html body button.pay-skip-btn{display:flex;width:max-content;margin:5px auto 0;height:22px;padding:0 9px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid currentColor}
 @media (max-width:760px){ html body button.lop-btn.lop-mini{display:flex!important} }
 /* LOP pop-up: always centred in the visible screen, list scrolls inside it */
@@ -3610,7 +3614,7 @@ async function syncDirectory(){
 // ---------- rendering ----------
 let raf = 0;
 function render(){ LEDGER = {}; bumpIdx(); if(raf) return; raf = requestAnimationFrame(()=>{ raf=0; draw(); }); }
-const RO_ALLOW = '#attDate,#payMonth,#incMonth,#regDate,[data-reset="payMonth"],[data-reset="incMonth"],[data-act$="-prev"],[data-act$="-next"],[data-act$="-today"],[data-incslide],[data-incopen],[data-act="close"],[data-act="export"],[data-act="pay-dl-pdf"],[data-act="pay-dl-xlsx"],[data-act="inc-export"],#empQ,#empDept,#empStatus,#empTeam,[data-lf],#incDoneBtn,[data-slip],[data-emp],[data-go]';
+const RO_ALLOW = '#attDate,#payMonth,#incMonth,#regDate,[data-reset="payMonth"],[data-reset="incMonth"],[data-act$="-prev"],[data-act$="-next"],[data-act$="-today"],[data-incslide],[data-incopen],[data-act="close"],[data-act="export"],[data-act="pay-dl-pdf"],[data-act="pay-dl-xlsx"],[data-act="inc-export"],[data-act="sq-break"],[data-act="sq-back"],[data-act="sq-refresh"],#empQ,#empDept,#empStatus,#empTeam,[data-lf],#incDoneBtn,[data-slip],[data-emp],[data-go]';
 // minimal blue-glass steppers for number boxes (replace the browser's own spinner)
 const STEP_UP = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg>', STEP_DN = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg>';
 function enhanceNumbers(root){
@@ -5370,6 +5374,7 @@ incentives(){
   if(!UI.incMonth) UI.incMonth = today.slice(0,7);
   if(!isAdmin) return head("Incentives","") + `<div class="panel"><h2>Incentives are limited to editors</h2><p class="empty">Incentive amounts are visible only to the owner and editors of this page.</p></div>`;
   const ym = UI.incMonth, doc = S.inc[ym] || {}, done = incDone(ym);
+  if(ym >= PR_SYNC_FROM) loadPRReg(ym);
   const list = incList(ym);
   const R0 = monthRates(ym);
   const slides = incSlides(ym);
@@ -5404,11 +5409,109 @@ incentives(){
    (waitN.length ? `<div class="banner info"><span><b>In the 3-month wait:</b> ${waitN.map(e => `${esc(e.name)} (from ${monthName(incFromYm(e))})`).join(", ")}. New joiners earn incentives after 3 months — waive it on their employee record.</span></div>` : "") +
    (missing.length ? `<div class="banner"><span>No square-foot rate is set for ${missing.map(x=>x.label.toLowerCase()).join(", ")}, so their incentive is ₹0.</span><button class="btn small primary" data-act="inc-rates">Set rates</button></div>` : "") +
    (done ? `<div class="banner info"><span><span class="pill ok">Finalized</span>&nbsp; Amounts are locked with the rates in force on ${fmtD((doc.completedAt||"").slice(0,10))}. Reopen to change them.</span></div>` : "") +
-   `<div class="attsum">${duePill(done, incDue(ym), "Finalized")}<span class="pill mute">${T.visits} site visits</span><span class="pill mute">${T.sqft.toLocaleString("en-IN")} registered sq ft credited</span><span class="pill sample">Total ${inr(T.total)}</span></div>` +
+   `<div class="attsum">${duePill(done, incDue(ym), "Finalized")}<span class="pill mute">${T.visits} site visits</span>${ym >= PR_SYNC_FROM ? `<button type="button" class="pill mute sqlink" data-act="sq-break" data-id="" title="See every plot registered this month">${(prCredits(ym)?.total ?? 0).toLocaleString("en-IN")} sq ft registered · ${prCredits(ym)?.rows.length ?? "…"} plots ›</button>` : `<span class="pill mute">${T.sqft.toLocaleString("en-IN")} registered sq ft credited</span>`}<span class="pill sample">Total ${inr(T.total)}</span></div>` +
    body +
-   `<p class="note inc-explain">HR enters each person's registered sq ft for the month by hand. Tele callers also earn the site-visit slab. The top performer of each team gets ${inr(R0.topBonus)} extra, and the best tele caller overall gets a further ${inr(R0.overallBonus)}, judged on ${METRIC_LABEL[R0.topMetric]}. Incentives are paid separately from salary.</p>`;
+   `<p class="note inc-explain">${ym >= PR_SYNC_FROM ? "Registered sq ft is fetched from the Plot Register: each plot registered this month counts in full for its team leader, sales executive and tele caller. Tap a sq ft figure to see the plots." : "HR enters each person's registered sq ft for the month by hand."} Tele callers also earn the site-visit slab. The top performer of each team gets ${inr(R0.topBonus)} extra, and the best tele caller overall gets a further ${inr(R0.overallBonus)}, judged on ${METRIC_LABEL[R0.topMetric]}. Incentives are paid separately from salary.</p>`;
 }
 };
+
+// ---------- registered sq ft, fetched from the Plot Register ----------
+// Every plot whose registration date falls in the month is credited (full area) to its team leader, sales executive and tele caller.
+// The figures are written into the month's incentive sheet automatically, until the month is finalized.
+const PR_PROJ = [["Lakeview","pr_lakeview-plots","pr_lakeview-details"],["Vistara","pr_plots","pr_details"],["Vruksha","pr_vruksha-plots","pr_vruksha-details"]];
+const PR_SYNC_FROM = "2026-11";   // earlier months were entered by hand
+const PRREG = {};
+const nmKey = s => String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+function empIdByName(n){
+  const k = nmKey(n); if(!k) return "";
+  const L = Object.entries(S.emps).filter(([,e]) => !e.test);
+  let m = L.filter(([,e]) => nmKey(e.name)===k); if(m.length===1) return m[0][0];
+  m = L.filter(([,e]) => { const a = nmKey(e.name); return a.startsWith(k+" ") || k.startsWith(a+" "); });
+  return m.length===1 ? m[0][0] : "";
+}
+async function loadPRReg(ym, force){
+  const c = PRREG[ym]; if(c && !force && (c.st==="loading" || Date.now()-(c.at||0) < 10*60e3)) return;
+  PRREG[ym] = {...(c||{}), st: c?.rows ? "ok" : "loading"};
+  try{
+    const [y,m] = ym.split("-").map(Number), from = `${ym}-01`, to = `${ym}-${pad(new Date(y,m,0).getDate())}`, rows = [];
+    for(const [proj, pc, dc] of PR_PROJ){
+      const q = await db.collection(pc).where("dates.Registered", ">=", from).where("dates.Registered", "<=", to).get();
+      for(const d of q.docs){
+        const p = d.data(); if(p.status!=="Registered") continue;
+        let det = {}; try{ const x = await db.collection(dc).doc(d.id).get(); det = x.exists ? x.data() : {}; }catch(_){}
+        rows.push({proj, plot:String(p.plot ?? d.id), size:p.size||"", sqft:+p.area||0, buyer:p.buyer||"", date:p.dates.Registered, tl:det.tl||"", exec:det.exec||"", tele:det.tele||""});
+      }
+    }
+    rows.sort((a,b) => a.date.localeCompare(b.date) || a.proj.localeCompare(b.proj) || (+a.plot||0)-(+b.plot||0));
+    PRREG[ym] = {st:"ok", rows, at:Date.now()};
+  }catch(e){ PRREG[ym] = {...(PRREG[ym]||{}), st: PRREG[ym]?.rows ? "ok" : "err", err:e?.code||"", at:Date.now()}; }
+  syncPRSqft(ym); render(); refreshSqBreak();
+}
+// who gets credit for each plot of the month
+function prCredits(ym){
+  const R = PRREG[ym]; if(!R?.rows) return null;
+  const by = {}, miss = [];
+  for(const r of R.rows){
+    const got = new Set();
+    for(const [k, lbl] of [["tl","Team leader"],["exec","Sales executive"],["tele","Tele caller"]]){
+      const n = r[k]; if(!n) continue;
+      const id = empIdByName(n);
+      if(!id){ if(!/walk-?in|marketing|akhilesh/i.test(n)) miss.push({...r, who:n, as:lbl}); continue; }
+      (by[id] = by[id] || {sqft:0, items:[]});
+      const it = by[id].items.find(x => x.proj===r.proj && x.plot===r.plot);
+      if(it) it.as += " & " + lbl.toLowerCase(); else { by[id].items.push({...r, as:lbl}); by[id].sqft += r.sqft; }
+      got.add(id);
+    }
+  }
+  return {by, miss, rows:R.rows, total:R.rows.reduce((s,r)=>s+r.sqft,0)};
+}
+let prSyncing = {};
+async function syncPRSqft(ym){
+  if(ym < PR_SYNC_FROM || ym > today.slice(0,7) || incDone(ym) || perm("incentives")!=="edit" || prSyncing[ym]) return;
+  const C = prCredits(ym); if(!C) return;
+  const amt = S.inc[ym]?.amounts || {}, patch = {};
+  const ids = new Set([...Object.keys(C.by), ...Object.keys(amt).filter(id => amt[id]?.sqftSrc==="auto")]);
+  for(const id of ids){
+    const a = amt[id] || {}; if(a.sqftSrc==="manual") continue;
+    const v = C.by[id]?.sqft || 0;
+    if((+a.sqft||0)!==v || a.sqftSrc!=="auto") patch[id] = {sqft:v, sqftSrc:"auto"};
+  }
+  if(!Object.keys(patch).length) return;
+  prSyncing[ym] = true;
+  const p = {amounts:patch, sqftSyncedAt:new Date().toISOString()};
+  S.inc[ym] = deepMerge(S.inc[ym]||{}, p); render();
+  try{ await mergeWrite("inc/"+ym, db.collection("data/hr/incentives").doc(ym), p, {month:ym, status:"open"}); }catch(e){ quiet(e); }
+  finally{ prSyncing[ym] = false; }
+}
+// pop-up: how a person's registered sq ft adds up (or the whole month when id is empty)
+function sqBreakHtml(id, back){
+  const ym = UI.incMonth, R = PRREG[ym], C = prCredits(ym), e = id ? S.emps[id] : null, a = id ? (S.inc[ym]?.amounts?.[id] || {}) : {};
+  const items = id ? (C?.by[id]?.items || []) : (C?.rows || []);
+  const tot = items.reduce((s,r)=>s+r.sqft,0);
+  const body = !R || R.st==="loading" ? `<p class="empty">Fetching registered plots from the Plot Register…</p>`
+    : R.st==="err" ? `<p class="empty">Couldn't read the Plot Register${R.err==="permission-denied" ? ". This login needs at least View access to the Plot Register (Access control)." : ". Check the connection and try again."}</p>`
+    : items.length ? `<div style="overflow-x:auto"><table class="sqbreak"><thead><tr><th>Project</th><th>Plot</th><th class="num">Sq ft</th><th>Registered on</th><th>Buyer</th><th>${id ? "Credited as" : "Team leader · Executive · Tele caller"}</th></tr></thead><tbody>${items.map(r => `<tr><td>${esc(r.proj)}</td><td><b>${esc(r.plot)}</b>${r.size?`<div class="note">${esc(r.size)}</div>`:""}</td><td class="num">${r.sqft.toLocaleString("en-IN")}</td><td>${fmtD(r.date)}</td><td>${esc(r.buyer||"—")}</td><td>${id ? esc(r.as) : [r.tl,r.exec,r.tele].map(x=>esc(x||"—")).join(" · ")}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="2"><b>Total · ${items.length} plot${items.length===1?"":"s"}</b></td><td class="num"><b>${tot.toLocaleString("en-IN")}</b></td><td colspan="3"></td></tr></tfoot></table></div>`
+    : `<p class="empty">${id ? `No plots registered in ${monthName(ym)} name ${esc(e?.name||"")}.` : `No plots were registered in ${monthName(ym)}.`}</p>`;
+  const manual = id && a.sqftSrc==="manual" && R?.st==="ok" && (+a.sqft||0)!==tot;
+  const miss = !id && C?.miss?.length ? `<div class="banner" style="margin:12px 0 0"><span><b>Not credited:</b> ${C.miss.map(m => `${esc(m.proj)} ${esc(m.plot)} (${m.sqft.toLocaleString("en-IN")} sq ft): ${esc(m.as.toLowerCase())} "${esc(m.who)}" isn't in Employees`).join("; ")}.</span></div>` : "";
+  return `<header><div><h3 id="sqTitle" style="margin:0">${id ? esc(e?.name||"") + " · registered sq ft" : "Registered plots"}</h3><small>${monthName(ym)} · from the Plot Register${R?.at ? ` · updated ${new Date(R.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})}` : ""}</small></div><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  <div class="body">${body}${miss}
+    ${manual ? `<div class="banner" style="margin:12px 0 0"><span>The incentive sheet uses <b>${(+a.sqft||0).toLocaleString("en-IN")} sq ft</b>, entered by hand. The Plot Register shows ${tot.toLocaleString("en-IN")}.</span>${incDone(ym) ? "" : `<button class="btn small primary" data-act="sq-auto" data-id="${id}">Use ${tot.toLocaleString("en-IN")}</button>`}</div>` : ""}
+  </div>
+  <footer>${back ? `<button class="btn" data-act="sq-back" data-id="${id}">‹ Back</button>` : ""}<button class="btn" data-act="sq-refresh">Refresh</button><button class="btn primary" data-act="close">Done</button></footer>`;
+}
+let SQB = null;
+function sqBreak(id, back){
+  SQB = {id:id||"", back:!!back}; loadPRReg(UI.incMonth);
+  $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><div class="modal sqmodal" role="dialog" aria-modal="true" aria-labelledby="sqTitle" id="sqModal">${sqBreakHtml(SQB.id, SQB.back)}</div>`;
+}
+function refreshSqBreak(){ const m = document.getElementById("sqModal"); if(m && SQB) m.innerHTML = sqBreakHtml(SQB.id, SQB.back); }
+async function sqUseAuto(id){
+  const ym = UI.incMonth, v = prCredits(ym)?.by[id]?.sqft || 0;
+  const p = {amounts:{[id]:{sqft:v, sqftSrc:"auto"}}, updatedAt:new Date().toISOString()};
+  S.inc[ym] = deepMerge(S.inc[ym]||{}, p); render(); refreshSqBreak();
+  try{ await mergeWrite("inc/"+ym, db.collection("data/hr/incentives").doc(ym), p, {month:ym, status:"open"}); toast("Using the Plot Register figure"); }catch(e){ fail(e); }
+}
 
 const SLIDE_LABEL = {"Tele Calling":"Tele callers", "Sales Executives":"Sales executives", "Team Leaders":"Team leaders", "Others":"Administration & Accounts"};
 function incSlides(ym){
@@ -5422,7 +5525,7 @@ function personCard(ym, e, R0, inTile){
   const glow = flash===e.id ? " flash" : "";
   return `<button class="pcard${c.overall?" top overall":c.bonus?" top":""}${glow}" data-incopen="${e.id}" aria-label="Open incentive calculation for ${esc(e.name)}">
     <div class="pc-top"><span class="av">${esc(initials(e.name))}</span><div class="pc-name"><b>${esc(e.name)}</b><small>${tl && !inTile ? `${esc(tl.name)}'s team` : esc(e.designation||e.dept)}</small></div>${c.overall?`<span class="pill gold" title="Overall top tele caller">★★</span>`:c.bonus?`<span class="pill ok" title="Team top performer">★</span>`:""}</div>
-    <div class="pc-figs">${tc?f(c.visits,inTile?"visits":"site visits"):""}${f(c.sqft.toLocaleString("en-IN"),inTile?"sq ft":"reg. sq ft")}</div>
+    <div class="pc-figs">${tc?f(c.visits,inTile?"visits":"site visits"):""}${ym >= PR_SYNC_FROM ? `<div class="sqlink" data-act="sq-break" data-id="${e.id}" role="button" tabindex="0" title="See the plots behind this figure"><b>${c.sqft.toLocaleString("en-IN")}</b><span>${inTile?"sq ft":"reg. sq ft"} ›</span></div>` : f(c.sqft.toLocaleString("en-IN"),inTile?"sq ft":"reg. sq ft")}</div>
     <div class="pc-amt">${inr(c.total)}</div>
   </button>`;
 }
@@ -5451,7 +5554,7 @@ function incModalHtml(id){
     ${tc ? `<div class="sect">Site visits</div>
       <div class="formgrid"><div class="field"><label for="incv_${id}">Site visits this month</label><input id="incv_${id}" type="number" min="0" step="1" value="${esc(val("incv",a.visits))}" placeholder="0" ${ro}></div><div class="slabtbl">${slabRows}</div></div>` : ""}
     <div class="sect">Registered sq ft</div>
-    <div class="formgrid"><div class="field"><label for="incs_${id}">Sq ft registered this month</label><input id="incs_${id}" type="number" min="0" step="1" value="${esc(val("incs",a.sqft))}" placeholder="0" ${ro}><span class="note">Total area of plots registered with ${esc(e.name)}'s involvement.</span></div><div class="slabtbl"><div class="slabrow on"><span>Rate</span><span>₹${c.sqRate} / sq ft${id in R0.sqftEmp?" (individual)":""}</span></div></div></div>
+    <div class="formgrid"><div class="field"><label for="incs_${id}">Sq ft registered this month</label><input id="incs_${id}" type="number" min="0" step="1" value="${esc(val("incs",a.sqft))}" placeholder="0" ${ro}><span class="note">${ym >= PR_SYNC_FROM ? `${a.sqftSrc==="manual" ? "Entered by hand. " : "Fetched from the Plot Register. "}<button type="button" class="linkbtn" data-act="sq-break" data-id="${id}" data-back="1">See the plots ›</button>` : `Total area of plots registered with ${esc(e.name)}'s involvement.`}</span></div><div class="slabtbl"><div class="slabrow on"><span>Rate</span><span>₹${c.sqRate} / sq ft${id in R0.sqftEmp?" (individual)":""}</span></div></div></div>
     <div class="sect">Calculation</div>
     <div class="calc">
       ${tc ? line("Site visits", c.visits ? `${c.visits} × ${inr(c.visitRate)}${R0.slabMode==="tiered"?" (tiered)":""}` : "No visits entered", inr(c.vAmt)) : ""}
@@ -6239,7 +6342,7 @@ async function saveInc(inputId, raw){
   delete UI.incDraft[inputId];
   if((S.inc[ym]?.amounts?.[id]?.[field] ?? (field==="note"?"":0)) === val){ render(); return; }
   if(field!=="note") flash = id;
-  const patch = {amounts:{[id]:{[field]:val}}, updatedAt:new Date().toISOString()};
+  const patch = {amounts:{[id]:{[field]:val, ...(field==='sqft' ? {sqftSrc:'manual'} : {})}}, updatedAt:new Date().toISOString()};
   S.inc[ym] = deepMerge(S.inc[ym], patch); render();
   try{ await mergeWrite("inc/"+ym, db.collection("data/hr/incentives").doc(ym), patch, {month:ym, status:"open"}); }catch(e){ fail(e); }
 }
@@ -6471,6 +6574,10 @@ document.addEventListener("click", async ev => {
   else if(a==="inc-rates") ratesDrawer();
   else if(a==="save-rates") saveRates();
   else if(a==="inc-export") exportIncPdf(t);
+  else if(a==="sq-break") sqBreak(t.dataset.id, t.dataset.back==="1");
+  else if(a==="sq-back") incModal(t.dataset.id);
+  else if(a==="sq-refresh") loadPRReg(UI.incMonth, true);
+  else if(a==="sq-auto") sqUseAuto(t.dataset.id);
   else if(a==="reg-import") importDrawer();
   else if(a==="reg-save") saveImport(t);
   else if(a==="inc-reopen"){ if(incPaid(UI.incMonth)){ toast("Undo paid first, then reopen."); return; } setIncStatus("open"); }
