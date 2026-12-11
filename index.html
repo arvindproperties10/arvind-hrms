@@ -5421,7 +5421,7 @@ incentives(){
    (done ? `<div class="banner info"><span><span class="pill ok">Finalized</span>&nbsp; Amounts are locked with the rates in force on ${fmtD((doc.completedAt||"").slice(0,10))}. Reopen to change them.</span></div>` : "") +
    `<div class="attsum">${duePill(done, incDue(ym), "Finalized")}<span class="pill mute">${T.visits} site visits</span>${ym >= PR_SYNC_FROM ? `<button type="button" class="pill mute sqlink" data-act="sq-break" data-id="" title="See every plot registered this month">${(prCredits(ym)?.total ?? 0).toLocaleString("en-IN")} sq ft registered · ${prCredits(ym)?.rows.length ?? "…"} plots ›</button>` : `<span class="pill mute">${T.sqft.toLocaleString("en-IN")} registered sq ft credited</span>`}<span class="pill sample">Total ${inr(T.total)}</span></div>` +
    body +
-   `<p class="note inc-explain">${ym >= PR_SYNC_FROM ? "Registered sq ft is fetched from the Plot Register: each plot registered this month counts in full for its team leader, sales executive and tele caller. Tap a sq ft figure to see the plots." : "HR enters each person's registered sq ft for the month by hand."} Tele callers also earn the site-visit slab. The top performer of each team gets ${inr(R0.topBonus)} extra, and the best tele caller overall gets a further ${inr(R0.overallBonus)}, judged on ${METRIC_LABEL[R0.topMetric]}. Incentives are paid separately from salary.</p>`;
+   `<p class="note inc-explain">${ym >= PR_SYNC_FROM ? "Registered sq ft is fetched from the Plot Register: each plot registered this month counts in full for its team leader, sales executive and tele caller. Tap a sq ft figure to see the plots." : "HR enters each person's registered sq ft for the month by hand."} Tele callers also earn the site-visit slab. The top tele caller of each team gets ${inr(R0.topBonus)} extra, and the best tele caller overall gets a further ${inr(R0.overallBonus)}, judged on ${METRIC_LABEL[R0.topMetric]}. Incentives are paid separately from salary.</p>`;
 }
 };
 
@@ -5699,7 +5699,7 @@ function groupTiles(ym, cur, R0, done){
     let ctl = "";
     if(tl && R0.topBonus && cur.key==="Tele Calling"){
       const win = Object.entries(tops).filter(([,t])=>t===tl.id).map(([id])=>S.emps[id]?.name).filter(Boolean);
-      const teamAll = incList(ym).filter(e=>teamOf(ym,e)===tl.id); const pick = doc.top?.[tl.id] || "auto";
+      const teamAll = incList(ym).filter(e=>teamOf(ym,e)===tl.id && roleKey(e)==='Tele Calling'); const pick = doc.top?.[tl.id] || "auto";
       ctl = `<div class="tt-ctl"><span class="tt-win">${win.length?`<span class="pill ok">★ ${esc(win.join(" & "))}</span>`:`<span class="pill mute">No top performer yet</span>`}</span>
         <label class="tt-pick"><span class="inc-explain">Top performer</span><select id="top_${tl.id}" ${done?"disabled":""} aria-label="Top performer for ${esc(tl.name)}'s team"><option value="auto" ${pick==="auto"?"selected":""}>Automatic</option>${teamAll.map(e=>`<option value="${e.id}" ${pick===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}</select></label></div>`;
     }
@@ -6270,7 +6270,7 @@ function topPerformers(ym){
   const R0 = monthRates(ym); const out = {}; if(!R0.topBonus) return out;
   const members = incList(ym);
   for(const tl of leaders()){
-    const team = members.filter(e => teamOf(ym,e)===tl.id); if(!team.length) continue;
+    const team = members.filter(e => teamOf(ym,e)===tl.id && roleKey(e)==='Tele Calling'); if(!team.length) continue;   // the team bonus is for tele callers only
     const pick = doc.top?.[tl.id];
     if(pick && pick!=="auto"){ if(team.some(e=>e.id===pick)) out[pick] = tl.id; continue; }
     const score = e => { const b = incBase(ym, e.id); return (+b.visits||0)*1e9 + (+b.sqft||0); };
