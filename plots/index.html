@@ -88,6 +88,16 @@ body:not(.app-on){overflow:hidden;height:100dvh}
 .picker .pick-list .pick-btn .ibox{width:clamp(50px,8.6dvh,84px)!important;min-height:clamp(50px,8.6dvh,84px)!important}
 .picker .pick-list .pick-btn>span:nth-child(2){padding-block:clamp(4px,1dvh,10px)!important}
 .picker .picker-card .appsw{margin-top:clamp(0px,.6dvh,6px)!important}
+/* project picker: two projects side by side, picture on top, name below */
+.picker .pick-list{grid-template-columns:1fr 1fr!important;gap:clamp(8px,1.6dvh,14px)!important}
+.picker .pick-list .pick-btn{grid-template-columns:1fr!important;grid-template-rows:auto 1fr;min-height:0!important;align-items:stretch}
+.picker .pick-list .pick-btn .ibox{width:100%!important;height:clamp(64px,14dvh,132px)!important;min-height:0!important;box-shadow:inset 0 -1px 0 rgba(255,255,255,.12)!important}
+.picker .pick-list .pick-btn .ibox .ico{width:100%;height:100%;object-fit:cover}
+.picker .pick-list .pick-btn>span:nth-child(2){padding:clamp(6px,1.2dvh,12px) 8px!important;gap:2px}
+.picker .pick-list .pick-btn b{font-size:clamp(11.5px,1.8dvh,14px)!important;letter-spacing:.1em!important;line-height:1.25}
+.picker .pick-list .pick-btn span.sub2{font-size:clamp(10.5px,1.5dvh,12.5px)!important;line-height:1.3}
+.picker .pick-list .pick-btn .go{display:none}
+.picker .picker-card{max-width:520px!important}
 /* sold-out project: plots no longer for sale are greyed out */
 #map .plot.st-Sold .shape{fill:#D3D6D3!important;stroke:#9AA19C!important}
 #map .plot.st-Sold text{fill:#7C837E!important}
@@ -1339,7 +1349,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=dbaf0e79d4"></script>
+<script src="app.js?v=efd0dc54b4"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */
