@@ -74,6 +74,20 @@ body .projswitch button[aria-pressed="true"]:last-child{border-right-color:trans
 #map .layer-kharab{pointer-events:none}
 #map .g-kharab{fill:rgba(160,112,62,.42);stroke:#7A5530;stroke-width:.8;stroke-dasharray:3.5 2;stroke-linejoin:round}
 #map .roadlab.khlab{fill:#5A3B1E;stroke:#F4EAD9;stroke-width:1.6px;font-size:5.2px;letter-spacing:.1em}
+/* project picker: one fixed screen, sized to the phone's height so it never scrolls */
+body:not(.app-on){overflow:hidden;height:100dvh}
+.picker{position:fixed!important;inset:0;min-height:0!important;height:100dvh;overflow:hidden!important;overscroll-behavior:none;touch-action:manipulation}
+.picker .picker-inner{padding-block:clamp(10px,2.6dvh,32px)!important;gap:clamp(8px,2dvh,24px)!important;max-height:100dvh}
+.picker .brand{gap:clamp(2px,.8dvh,8px)!important}
+.picker .brand-logo{width:clamp(60px,15dvh,170px)!important;margin-bottom:0!important}
+.picker .wm-wrap{width:min(66vw,360px,38dvh)!important}
+.picker .picker-card{padding:clamp(12px,2.4dvh,26px) clamp(14px,4vw,22px)!important;gap:clamp(8px,1.6dvh,14px)!important}
+.picker .picker-card h1{font-size:clamp(15px,2.6dvh,22px)!important}
+.picker .pick-list{gap:clamp(6px,1.3dvh,12px)!important}
+.picker .pick-list .pick-btn{min-height:clamp(50px,8.6dvh,84px)!important;grid-template-columns:clamp(50px,8.6dvh,84px) 1fr!important}
+.picker .pick-list .pick-btn .ibox{width:clamp(50px,8.6dvh,84px)!important;min-height:clamp(50px,8.6dvh,84px)!important}
+.picker .pick-list .pick-btn>span:nth-child(2){padding-block:clamp(4px,1dvh,10px)!important}
+.picker .picker-card .appsw{margin-top:clamp(0px,.6dvh,6px)!important}
 /* sold-out project: plots no longer for sale are greyed out */
 #map .plot.st-Sold .shape{fill:#D3D6D3!important;stroke:#9AA19C!important}
 #map .plot.st-Sold text{fill:#7C837E!important}
