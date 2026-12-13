@@ -89,9 +89,9 @@ service cloud.firestore {
     // access per login, set by an administrator in Access control (users/{uid}.plotAccess):
     //   none · view (map, status, buyer name) · edit (plots, buyers, history) · admin (approvals, payments, backups)
     // HRMS administrators are always Plot Register admins; old logins without plotAccess keep edit unless noPlots is set.
-    function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details']; }
-    function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_meta']; }
-    function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_meta', 'pr_people']; }
+    function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details', 'pr_orchids-plots', 'pr_orchids-details']; }
+    function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_orchids-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_orchids-payments', 'pr_meta']; }
+    function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_orchids-plots', 'pr_meta', 'pr_people']; }
     function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
     function prOk() { return plv() in ['view', 'edit', 'admin']; }
     function prEditor() { return plv() in ['edit', 'admin']; }

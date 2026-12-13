@@ -69,6 +69,11 @@ body .projswitch button .sico svg{display:block;width:100%;height:100%}
 body .projswitch{padding:5px}
 body .projswitch button:last-child{border-right:2px solid var(--pc)}
 body .projswitch button[aria-pressed="true"]:last-child{border-right-color:transparent}
+/* sold-out project: plots no longer for sale are greyed out */
+#map .plot.st-Sold .shape{fill:#D3D6D3!important;stroke:#9AA19C!important}
+#map .plot.st-Sold text{fill:#7C837E!important}
+#map .plot.st-Sold{cursor:default}
+#map .plot.st-Sold.dim{opacity:1}
 </style>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
 /* start-screen speed-ups */
@@ -673,6 +678,7 @@ td.upd{color:var(--muted);font-size:12.5px;max-width:260px;overflow:hidden;text-
   .ico-v .lane{animation:lane 1s linear infinite}
   .ico-v .lot{animation:sold 4.8s ease-in-out infinite}.ico-v .lot:nth-of-type(2){animation-delay:1.2s}.ico-v .lot:nth-of-type(3){animation-delay:2.4s}.ico-v .lot:nth-of-type(4){animation-delay:3.6s}
 }
+.ico-o .sky{fill:#F6EAF6}.ico-o .land{fill:#9CC48A}.ico-o .stem{fill:none;stroke:#4E7B3F;stroke-width:1.6;stroke-linecap:round}.ico-o .lf{fill:#5E9E4B}.ico-o .pt{fill:#B85AB9;stroke:#fff;stroke-width:.6}.ico-o .lip{fill:#7A2C7E}.ico-o .eye{fill:#F6C453}.ico-o .bloom{transform-origin:24px 19px;animation:sway2 3.6s ease-in-out infinite alternate}
 .ico-t .sky{fill:#E6F4E1}.ico-t .sun{fill:#F6C453}.ico-t .land{fill:#8BBF6A}.ico-t .lotg{fill:#fff;stroke:#4E7B3F;stroke-width:.6}
 .ico-t .trunk{fill:none;stroke:#6B4423;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .ico-t .crown circle{fill:#2F7D4F}.ico-t .crown circle:nth-child(2),.ico-t .crown circle:nth-child(3){fill:#3E9A5D}.ico-t .leaf{fill:#6DBE7A}
@@ -818,8 +824,8 @@ td.upd{color:var(--muted);font-size:12.5px;max-width:260px;overflow:hidden;text-
 /* ---------- project switch in the tracker ---------- */
 .projswitch{position:relative;display:inline-flex;gap:10px;padding:0;border:0;border-radius:999px;background:none;margin-bottom:10px;box-shadow:none;overflow:visible}
 .projswitch .thumb{position:absolute;top:0;bottom:0;left:0;box-shadow:0 6px 16px -6px var(--pc,#000);border-radius:999px;background:var(--ink);transition:left .45s cubic-bezier(.3,1.25,.5,1),width .45s cubic-bezier(.3,1.25,.5,1),background .45s;z-index:0}
-.projswitch button[data-p="lakeview"]{--pc:#1F6FA3;--pt:#E7F1F8}.projswitch button[data-p="vistara"]{--pc:#B7791F;--pt:#FBF1E0}.projswitch button[data-p="vruksha"]{--pc:#2F7D4F;--pt:#E6F3EA}
-.projswitch .thumb.lakeview{background:#1F6FA3;--pc:#1F6FA3}.projswitch .thumb.vruksha{background:#2F7D4F;--pc:#2F7D4F}.projswitch .thumb.vistara{background:#B7791F;--pc:#B7791F}
+.projswitch button[data-p="lakeview"]{--pc:#1F6FA3;--pt:#E7F1F8}.projswitch button[data-p="vistara"]{--pc:#B7791F;--pt:#FBF1E0}.projswitch button[data-p="vruksha"]{--pc:#2F7D4F;--pt:#E6F3EA}.projswitch button[data-p="orchids"]{--pc:#8A3F8F;--pt:#F6EAF6}
+.projswitch .thumb.lakeview{background:#1F6FA3;--pc:#1F6FA3}.projswitch .thumb.vruksha{background:#2F7D4F;--pc:#2F7D4F}.projswitch .thumb.orchids{background:#8A3F8F;--pc:#8A3F8F}.projswitch .thumb.vistara{background:#B7791F;--pc:#B7791F}
 .projswitch button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--pc) 35%,transparent);background:var(--pt);color:var(--pc);padding:4px 14px 4px 4px;border-radius:999px;cursor:pointer;transition:color .3s,background .3s,border-color .3s,transform .2s}
 .projswitch button:hover{border-color:var(--pc)}
 .projswitch button[aria-pressed="true"]{background:transparent;border-color:transparent}
@@ -1314,7 +1320,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=417c894d34"></script>
+<script src="app.js?v=cbb1a7f78b"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */
