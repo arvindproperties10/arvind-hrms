@@ -11,7 +11,7 @@ const PROJECTS=[
   {id:"lakeview",name:"Lakeview",sub:"32 acres · 522 plots",plots:"lakeview-plots",details:"lakeview-details",pay:"lakeview-payments",paid:"lakeview-paystatus",color:"#1F6FA3"},
   {id:"vistara",name:"Vistara",sub:"17 acres · 253 plots",plots:"plots",details:"details",pay:"payments",paid:"paystatus",color:"#B7791F"},
   {id:"vruksha",name:"Vruksha",sub:"5 acres · 85 plots",plots:"vruksha-plots",details:"vruksha-details",pay:"vruksha-payments",paid:"vruksha-paystatus",color:"#2F7D4F"},
-  {id:"orchids",name:"Arvind Orchids",sub:"Sold out · last few plots",plots:"orchids-plots",details:"orchids-details",pay:"orchids-payments",paid:"orchids-paystatus",color:"#8A3F8F",soldOut:true}
+  {id:"orchids",name:"Orchids",sub:"Sold out · last few plots",plots:"orchids-plots",details:"orchids-details",pay:"orchids-payments",paid:"orchids-paystatus",color:"#8A3F8F",soldOut:true}
 ];
 let PROJ=PROJECTS[0];
 let isOwnerUser=false;
