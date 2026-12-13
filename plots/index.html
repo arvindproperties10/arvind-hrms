@@ -98,6 +98,12 @@ body:not(.app-on){overflow:hidden;height:100dvh}
 .picker .pick-list .pick-btn span.sub2{font-size:clamp(10.5px,1.5dvh,12.5px)!important;line-height:1.3}
 .picker .pick-list .pick-btn .go{display:none}
 .picker .picker-card{max-width:520px!important}
+/* the whole picture shows; sky and ground colours carry on to the tile edges */
+.picker .pick-btn[data-p="lakeview"] .ibox{background:linear-gradient(#DDF0FB 62.5%,#2B8FCB 62.5%)}
+.picker .pick-btn[data-p="vistara"] .ibox{background:linear-gradient(#FFF0D2 62.5%,#6FA35E 62.5%)}
+.picker .pick-btn[data-p="vruksha"] .ibox{background:linear-gradient(#E6F4E1 79.2%,#8BBF6A 79.2%)}
+.picker .pick-btn[data-p="orchids"] .ibox{background:linear-gradient(#F6EAF6 79.2%,#9CC48A 79.2%)}
+.picker .pick-list .pick-btn .ibox .ico{transform:none!important}
 /* sold-out project: plots no longer for sale are greyed out */
 #map .plot.st-Sold .shape{fill:#D3D6D3!important;stroke:#9AA19C!important}
 #map .plot.st-Sold text{fill:#7C837E!important}
@@ -1349,7 +1355,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=b54cd91197"></script>
+<script src="app.js?v=734dc49c7d"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */
