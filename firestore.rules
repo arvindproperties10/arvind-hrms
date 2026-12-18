@@ -43,7 +43,9 @@ service cloud.firestore {
         || near(p.lat, p.lng, 12.979020, 77.504793, 0.0007, 0.0007)   // Home Office, 50 m
         || near(p.lat, p.lng, 13.107688, 77.404609, 0.0018, 0.0019)   // Vruksha, 150 m
         || near(p.lat, p.lng, 13.057363, 77.390734, 0.0018, 0.0019)   // Vistara, 150 m
-        || near(p.lat, p.lng, 13.053132, 77.388649, 0.0030, 0.0031)); // Lakeview Phase 2, 250 m
+        || near(p.lat, p.lng, 13.053132, 77.388649, 0.0030, 0.0031)   // Lakeview Phase 2, 250 m
+        || near(p.lat, p.lng, 13.054643, 77.37938, 0.0030, 0.0031)    // Hanchipura, 250 m
+        || near(p.lat, p.lng, 13.056621, 77.426954, 0.0030, 0.0031)); // Shivanpura, 250 m
     }
     // field staff (ticked by HR on their employee record) may check in / out anywhere; GPS is still recorded
     // check-in only staff (guards, labourers) and their supervisor
@@ -53,7 +55,7 @@ service cloud.firestore {
     function validStamp(p) {
       return p.keys().hasOnly(['t', 'lat', 'lng', 'acc', 'place', 'dist', 'note'])
         && p.t == request.time && p.lat is number && p.lng is number
-        && ((inFence(p) && p.place in ['ho', 'so', 'home', 'vruksha', 'vistara', 'lv2']) || (p.place == 'field' && fieldOk()))
+        && ((inFence(p) && p.place in ['ho', 'so', 'home', 'vruksha', 'vistara', 'lv2', 'hanchipura', 'shivanpura']) || (p.place == 'field' && fieldOk()))
         && (!('note' in p) || (p.note is string && p.note.size() <= 100));
     }
 

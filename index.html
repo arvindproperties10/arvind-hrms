@@ -4753,7 +4753,9 @@ const PLACES = [
   {id:"home", name:"Home Office", lat:12.979020, lng:77.504793, r:50},
   {id:"vruksha", name:"Vruksha", lat:13.107688, lng:77.404609, r:150},
   {id:"vistara", name:"Vistara", lat:13.057363, lng:77.390734, r:150},
-  {id:"lv2", name:"Lakeview Phase 2", lat:13.053132, lng:77.388649, r:250}
+  {id:"lv2", name:"Lakeview Phase 2", lat:13.053132, lng:77.388649, r:250},
+  {id:"hanchipura", name:"Hanchipura", lat:13.054643, lng:77.37938, r:250},
+  {id:"shivanpura", name:"Shivanpura", lat:13.056621, lng:77.426954, r:250}
 ];
 const PLACE_LIST = () => PLACES.map(p => p.name).join(", ");
 const placeName = id => id==="field" ? "Field" : PLACES.find(p=>p.id===id)?.name || id || "—";
