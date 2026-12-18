@@ -3198,6 +3198,8 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 .pr-line{font-size:13.5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .pr-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:600px){ .pr-row{flex-wrap:wrap} .pr-acts{width:100%;justify-content:stretch} .pr-acts .btn{flex:1} }
+
+body.ck-only .mt-burger{visibility:hidden!important;pointer-events:none} body.ck-only .rail, body.ck-only .navscrim{display:none!important}
 </style>
 </head>
 <body>
@@ -3874,8 +3876,9 @@ function renderTabbar(){
   const tb = $("#tabbar"); if(!tb) return;
   const emp = !needLogin() && !isStaffU() && !!myEmp(), staff = !needLogin() && isStaffU();
   document.body.classList.toggle("emp-app", emp);
-  document.body.classList.toggle("has-tabbar", emp || staff);
-  if(!emp && !staff){ tb.hidden = true; return; }
+  document.body.classList.toggle("has-tabbar", (emp || staff) && !ckOnly());
+  document.body.classList.toggle("ck-only", ckOnly());
+  if((!emp && !staff) || ckOnly()){ tb.hidden = true; return; }   // check-in only staff: one screen, no tabs
   tb.hidden = false;
   if(emp){ const html = TABS.filter(([v]) => canSee(v)).map(t => tabLink(t, view===t[0] || (t[0]==="myslips" && view==="myinc"))).join(""); if(tb.dataset.html !== html){ tb.innerHTML = html; tb.dataset.html = html; } return; }
   const picks = STAFF_TABS.filter(([v]) => canSee(v)).slice(0, 4);
@@ -4841,7 +4844,7 @@ async function lcCheck(){
 async function ckVerify(src){
   CK.faceOk = false; CK.step = "verify"; render();
   const r = await faceCheck(src);
-  if(r.ok){ CK.faceOk = true; CK.step = "confirm"; }
+  if(r.ok){ CK.faceOk = true; ckSave(null); return; }   // keeps showing "Matching your face…" while it saves   // face matched: check in straight away
   else { CK.img = ""; CK.step = "selfie"; CK.err = r.msg; }
   render();
 }
@@ -4995,7 +4998,7 @@ async function ckLocate(kind){
       CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. You can check ${kind} only within ${n.p.r} m of ${n.p.name} or at another check-in place (Head Office, Site Office, Home Office, Vruksha, Vistara).` + (pos.acc > 800 ? ` Your phone is only sharing an approximate location (±${(pos.acc/1000).toFixed(1)} km). Turn on precise location: phone Settings → Location → App permissions → Chrome (or this app) → switch on "Use precise location". Also switch on Settings → Location → Location services → Google Location Accuracy, then try again.` : pos.acc > 100 ? ` Your phone's location is rough right now (±${Math.round(pos.acc)} m), so moving near a window or stepping outside for a moment may help.` : "");
       render(); return;
     }
-    CK.pos = pos; CK.near = n; CK.step = "selfie"; render();
+    CK.pos = pos; CK.near = n; CK.step = "selfie"; render(); if(ckOnly()) camOpen();   // check-in only staff: the camera opens by itself
   }catch(e){ CK.step = "idle"; CK.err = e.msg || "Couldn't get your location."; render(); if(e.code===1) locHelp("blocked", kind); else if(e.code===2) locHelp("off", kind); }
 }
 // ---- location permission: explain before the phone asks, and show how to fix it when it's blocked or off ----
@@ -5058,6 +5061,7 @@ async function ckSave(btn){
     ckReset(); render();
   }catch(e){
     console.error(e); if(btn){ btn.disabled = false; btn.textContent = CK.kind==="in" ? "Confirm check-in" : "Confirm check-out"; }
+    if(ckOnly()){ CK.img = ""; CK.faceOk = false; CK.step = "selfie"; }
     CK.err = e && e.fb==="permission-denied" ? "The server refused this check-in. Make sure your phone's date and time are set to automatic, you're inside an office area, and you haven't already checked " + CK.kind + " today." : "Couldn't save. Check your internet connection and try again.";
     render();
   }
@@ -5098,7 +5102,7 @@ const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 function ckState(label, cls){ return `<span class="ck-state ${cls}"><i></i>${label}</span>`; }
 function checkinCard(){
   const id = myEmp(); const now = istNow(); const c = ciFor(id, now.date); const v = ciEval(c);
-  if(!consentOk()) return `<div class="panel ck-card ck-consent">
+  if(!consentOk() && !ckOnly()) return `<div class="panel ck-card ck-consent">
     <div class="ck-ic">${PIN}</div><h2>Before your first check-in</h2>
     <ul class="ck-list"><li>Your <b>location</b> and a <b>selfie</b> are taken only when you tap Check in. Check out takes location and a selfie too.</li>
       <li>You're <b>never tracked</b> at any other time.</li>
@@ -5129,12 +5133,13 @@ function checkinCard(){
       <button class="btn primary ck-go" data-act="ci-save">${CK.kind==="in" ? "Confirm check-in" : "Confirm check-out"}</button>
       <div class="ck-row"><button class="btn ghost ck-link" data-act="cam-open">Retake photo</button><button class="btn ghost ck-link" data-act="ci-cancel">Cancel</button></div>`; }
   else if(!c){ top = ckState("Not checked in","idle");
-    body = `<div class="ck-center"><p class="ck-time" id="clock">${tmIST(new Date())}</p><p class="ck-sub">8-hour day · start between 9:30 and 10:15${fieldOk() ? " · field check-in on" : ""}</p></div>
+    body = `<div class="ck-center"><p class="ck-time" id="clock">${tmIST(new Date())}</p>${ckOnly() ? "" : `<p class="ck-sub">8-hour day · start between 9:30 and 10:15${fieldOk() ? " · field check-in on" : ""}</p>`}</div>
       <button class="btn primary ck-go" data-act="ci-in">${PIN}<span>Check in</span></button>`; }
   else if(!c.out && ckOnly()){ top = ckState("Checked in","live");
-    body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b><small>${esc(placeLbl(c.in))}</small></div><div><span>Working</span><b>${m2hm(Math.max(0,worked))}</b><small>${tag}</small></div></div>
-      <p class="ck-sub ck-due">Check out when you leave, at an office location.</p>
+    body = `<div class="ck-center"><p class="ck-time">${tmIST(c.in.t)}</p><p class="ck-sub">Checked in · ${esc(placeLbl(c.in))}</p></div>
       <button class="btn primary ck-go ck-out" data-act="ci-lc">Check out</button>`; }
+  else if(c.out && ckOnly()){ top = ckState("Done for today","done");
+    body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b></div><div><span>Out</span><b>${tmIST(c.out.t)}</b></div></div>`; }
   else if(!c.out){ top = ckState("Checked in","live");
     body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b><small>${esc(placeLbl(c.in))}</small></div><div><span>Working</span><b>${m2hm(Math.max(0,worked))}</b><small>${tag}</small></div></div>
       <p class="ck-sub ck-due">${now.mins >= v.reqOut ? "8 hours done — you can check out." : `You can check out from <b>${hm12(m2t(v.reqOut))}</b>`}</p>
@@ -6703,7 +6708,7 @@ document.addEventListener("click", async ev => {
   else if(a==="pw-save") savePw(t);
   else if(a==="claim") claimOwner(t);
   else if(a==="consent-ok") giveConsent();
-  else if(a==="ci-in") locStart("in");
+  else if(a==="ci-in") ckOnly() ? ckLocate("in") : locStart("in");   // check-in only staff: straight in, no explanation screens
   else if(a==="ci-out") locStart("out");
   else if(a==="ci-lc") lcCheck();
   else if(a==="pr-set") presenceSet(t.dataset.id, t.dataset.s, t);
