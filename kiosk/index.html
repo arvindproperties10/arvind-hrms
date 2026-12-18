@@ -8,6 +8,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" type="image/png" sizes="192x192" href="../icons/sp26-icon-192.png">
+<script>
+// inside the HRMS (embed): follow the HRMS light / dark theme
+(function(){ if(!/[?&]embed/.test(location.search)) return; var d=document.documentElement; d.classList.add("embed");
+  function sync(){ try{ d.classList.toggle("dk", parent.document.body.classList.contains("dark")); }catch(e){} }
+  sync(); try{ new MutationObserver(sync).observe(parent.document.body, {attributes:true, attributeFilter:["class"]}); }catch(e){} })();
+</script>
 <style>
 :root{
   --bg:#f5f5f7; --surface:#fff; --sunk:#f2f2f5; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e3e8;
@@ -80,7 +86,9 @@ body.kiosk{background:#0b0d12;color:#fff;overflow:hidden}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 90px);transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:16px 22px;border-radius:16px;font-size:20px;font-weight:700;z-index:9;text-align:center;max-width:90vw}
 .toast small{display:block;font-size:14px;font-weight:500;opacity:.8;margin-top:4px}
 .toast.ok{background:rgba(31,138,59,.95)} .toast.bad{background:rgba(215,0,21,.92)}
-html.embed body{background:transparent} html.embed .wrap{max-width:760px;padding:18px 18px 40px}
+html.embed,html.embed body{background:transparent}
+html.dk{--surface:#1c1c1e;--sunk:#2c2c2e;--ink:#f5f5f7;--muted:#98989d;--line:#38383a;--ok-soft:rgba(48,209,88,.16);--bad-soft:rgba(255,69,58,.16);--warn-soft:rgba(255,159,10,.16);color-scheme:dark}
+html.dk input{background:#2c2c2e;color:var(--ink);border-color:#3a3a3c} html.dk .card{box-shadow:none;border:1px solid rgba(255,255,255,.08)} html.embed .wrap{max-width:760px;padding:18px 18px 40px}
 .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:16px}
 .spin{width:34px;height:34px;border:3px solid rgba(127,127,127,.3);border-top-color:currentColor;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}

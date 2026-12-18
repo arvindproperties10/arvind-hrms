@@ -3176,6 +3176,17 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 .appsw .sw-home{display:inline-flex;align-items:center;justify-content:center;gap:4px}.appsw .sw-home svg{width:14px;height:14px}.appsw a[hidden]{display:none}
 @media (max-width:760px){.hub{justify-content:flex-start;padding-top:4px}.hub-acts{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:340px}.hub-foot .linkbtn{padding:9px 10px}.hub-logo{display:none}.hub h1{font-size:25px}.hub-sub{margin-bottom:20px}}
 @media (max-width:360px){.hub h1{font-size:22px}.hub-card{grid-template-columns:44px minmax(0,1fr) 12px;gap:12px;padding:14px 14px 14px 12px}.hub-ic{width:44px;height:44px;border-radius:13px}.hub-ic svg{width:23px;height:23px}.hub-t b{font-size:16px}.hub-t small{font-size:12.5px}.hub-foot .linkbtn{padding:6px 11px}}
+
+/* short laptop screens: keep the whole side menu (sections, account, install, theme) on screen without scrolling */
+@media (min-width:761px) and (max-height:900px){
+  .rail{gap:12px!important;padding-block:14px!important}
+  html body .rail .nav a{padding-top:3px!important;padding-bottom:3px!important}
+  html.lg body .rail .nav a svg{padding:4px!important}
+  .rail .brand > span{display:none!important}
+  .rail .brand img{max-height:44px!important;width:auto!important;margin-inline:auto}
+  #pushMenu:empty{display:none}
+  .brand{gap:4px!important}
+}
 </style>
 </head>
 <body>
@@ -5256,7 +5267,7 @@ async function numPdf(btn){
 const VIEWS = {
 faceatt(){
   return head("Face attendance", "Site Office kiosk for guards and labourers") + `<div class="banner info"><span>Register each guard's or labourer's face here. They then check in and out by looking at the kiosk phone at the Site Office reception — no phone or login of their own. Their check-ins appear in Attendance and count in Payroll like everyone else's.</span></div>
-  <div class="panel fa-host" style="padding:0;overflow:hidden"><iframe id="faFrame" src="kiosk/?embed=1" allow="camera; geolocation" title="Face attendance" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:transparent"></iframe></div>`;
+  <div class="fa-host" style="padding:0;overflow:hidden;border-radius:18px"><iframe id="faFrame" src="kiosk/?embed=1" allow="camera; geolocation" title="Face attendance" allowtransparency="true" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:transparent;color-scheme:normal"></iframe></div>`;
 },
 numbers(){ return numbersView(); },
 access(){ return accessView(); },
