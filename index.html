@@ -4832,19 +4832,6 @@ async function presenceAll(btn){
     render(); toast(`Approved ${ids.length}`); }
   catch(e){ btn.disabled = false; render(); fail(e); }
 }
-// check-in only staff: check-out takes only the location (no photo), at an office location
-async function lcCheck(){
-  const id = myEmp(); if(!id) return;
-  const now = istNow();
-  CK.kind = "out"; CK.err = ""; CK.acc = 0; CK.step = "locating"; render();
-  try{
-    const pos = await getPos(); const n = nearestPlace(pos.lat, pos.lng);
-    if(n.d > n.p.r){ CK.step = "idle"; CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. Check out at an office location (${PLACE_LIST()}).`; render(); return; }
-    await db.collection("checkins").doc(`${now.date}_${id}`).update({out:{t:db.SERVER_TIME, lat:+pos.lat.toFixed(6), lng:+pos.lng.toFixed(6), acc:Math.round(pos.acc), place:n.p.id, dist:Math.round(n.d)}});
-    ckReset(); render(); toast(`Checked out at ${n.p.name}`);
-  }catch(e){ CK.step = "idle"; CK.err = e && e.msg ? e.msg : e && e.fb==="permission-denied" ? "The server refused the check-out. Make sure your phone's date and time are set to automatic." : "Couldn't save. Check your internet connection and try again."; render();
-    if(e && e.code===1) locHelp("blocked", "out"); }
-}
 async function ckVerify(src){
   CK.faceOk = false; CK.step = "verify"; render();
   const r = await faceCheck(src);
@@ -5148,7 +5135,7 @@ function checkinCard(){
       <button class="btn primary ck-go" data-act="ci-in">${PIN}<span>Check in</span></button>`; }
   else if(!c.out && ckOnly()){ top = ckState("Checked in","live");
     body = `<div class="ck-center"><p class="ck-time">${tmIST(c.in.t)}</p><p class="ck-sub">Checked in · ${esc(placeLbl(c.in))}</p></div>
-      <button class="btn primary ck-go ck-out" data-act="ci-lc">Check out</button>`; }
+      <button class="btn primary ck-go ck-out" data-act="ci-out">Check out</button>`; }
   else if(c.out && ckOnly()){ top = ckState("Done for today","done");
     body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b></div><div><span>Out</span><b>${tmIST(c.out.t)}</b></div></div>`; }
   else if(!c.out){ top = ckState("Checked in","live");
@@ -5974,7 +5961,7 @@ function empDrawer(id){
       ${fld("exitDate","Last working day","date")}
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_waive" ${e.incWaive?"checked":""} ${ro}> <span><b>Waive the 3-month wait for incentives</b><small>${incWaitTxt(e)}</small></span></label>
       ${isOwnerV ? `<label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_test" ${e.test?"checked":""}> <span><b>Test account</b><small>Only you (the administrator) can see this employee. Kept out of payroll, incentives, the team directory and everyone else's screens. Use it to try the app as an employee.</small></span></label>` : ""}
-      <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_conly" ${e.checkinOnly?"checked":""} ${ro}> <span><b>Check-in only app · face check-in</b><small>For guards and labourers. Their login shows only Check in, the photo must match the face registered in Face attendance, check-out takes only their location, and their supervisor's approval counts the day as a full day.</small></span></label>
+      <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_conly" ${e.checkinOnly?"checked":""} ${ro}> <span><b>Check-in only app · face check-in</b><small>For guards and labourers. Their login shows only Check in, the photo must match the face registered in Face attendance, check-out works the same way, and their supervisor's approval counts the day as a full day.</small></span></label>
       <div class="field full"><label for="f_supervisor">Supervisor · approves their daily presence</label><select id="f_supervisor" ${ro}><option value="">None</option>${Object.entries(S.emps).filter(([k, o]) => k!==id && !o.checkinOnly && !o.test && (o.status||"Active")!=="Exited").sort((a, b) => (a[1].name||"").localeCompare(b[1].name||"")).map(([k, o]) => `<option value="${k}" ${e.supervisor===k?"selected":""}>${esc(o.name)}</option>`).join("")}</select></div>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_field" ${e.fieldOk?"checked":""} ${ro}> <span><b>Field check-in</b><small>Can check in and out from anywhere, such as client sites. Location and selfie are still recorded, and they note where they are.</small></span></label>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_incElig" ${e.noIncentive?"":"checked"} ${NO_INCENTIVE.has(e.dept)?"disabled":""} ${ro}> <span><b>Eligible for incentives</b><small>${NO_INCENTIVE.has(e.dept)?`${esc(e.dept)} staff don't earn incentives.`:"Untick to leave this person out of the Incentives screen and exports."}</small></span></label>
@@ -6720,8 +6707,7 @@ document.addEventListener("click", async ev => {
   else if(a==="claim") claimOwner(t);
   else if(a==="consent-ok") giveConsent();
   else if(a==="ci-in") ckOnly() ? ckLocate("in") : locStart("in");   // check-in only staff: straight in, no explanation screens
-  else if(a==="ci-out") locStart("out");
-  else if(a==="ci-lc") lcCheck();
+  else if(a==="ci-out") ckOnly() ? ckLocate("out") : locStart("out");
   else if(a==="pr-set") presenceSet(t.dataset.id, t.dataset.s, t);
   else if(a==="pr-all") presenceAll(t);
   else if(a==="pr-day"){ SUP.day = t.dataset.d; SUP.rows = {}; render(); }
