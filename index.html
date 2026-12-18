@@ -4853,6 +4853,7 @@ async function ckVerify(src){
   render();
 }
 const SHIFT = {start:"10:00", grace:"10:15", halfIn:"13:00", halfOut:"14:00", end:"18:00", flexFrom:"09:30", hours:8};
+const CO_FULL = 16*60 + 30;   // check-in only staff: 10 AM–5 PM, a check-out from 4:30 PM counts as a full day
 // 8-hour day with a flexible start: the day counts from check-in (no earlier than 9:30, no later than 10:15),
 // so 9:30 in → 5:30 out, 10:00 → 6:00, 10:15 → 6:15. Later arrivals are late and still work till 6:15.
 const hm2m = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
@@ -4886,6 +4887,12 @@ function ciEval(c){
   if(!c || !c.in || !c.in.t) return null;
   const inM = istParts(c.in.t).mins, outM = c.out?.t ? istParts(c.out.t).mins : null;
   let st = "P", late = false, early = false;
+  // check-in only staff (guards, labourers): 10 AM–5 PM, no late marks; leaving from 4:30 PM (30 minutes' buffer) is a full day,
+  // earlier — or checking in after 1 PM — is a half day. Their supervisor's approval still overrides all of this.
+  if(S.emps[c.empId]?.checkinOnly){
+    const st2 = (inM > hm2m(SHIFT.halfIn) || (outM!=null && outM < CO_FULL)) ? "HD" : "P";
+    return {st:st2, late:false, early:false, pLate:false, pEarly:false, forgiven:false, reqOut:CO_FULL, manualIn:!!c.in.manual, backIn:!!c.in.back, manualOut:!!c.out?.manual, noOut:!c.out, inM, outM, lowAcc:(c.in.acc||0) > 100};
+  }
   if(inM > hm2m(SHIFT.halfIn) || (outM!=null && outM < hm2m(SHIFT.halfOut))) st = "HD";
   else { late = inM > hm2m(SHIFT.grace); early = outM!=null && outM < reqOutM(inM) - 15; }   // 15 minutes grace on the 8 hours
   // an approved permission (up to 2 hours) clears the late / left-early mark

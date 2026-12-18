@@ -125,9 +125,9 @@ if (now.mins >= 9 * 60 && now.mins < 23 * 60) {
     }
     // 4. 8 hours done, still checked in
     if (c?.in?.t && !c.out) {
-      const inM = ist(toDate(c.in.t)).mins, due = reqOut(inM);
+      const inM = ist(toDate(c.in.t)).mins, due = e.checkinOnly ? 16 * 60 + 30 : reqOut(inM);   // check-in only staff: 10–5, full day from 4:30
       const k = `co_${today}_${id}`;
-      if (now.mins >= due && now.mins < 23 * 60 && !was(k)) { queue(us, "Your 8 hours are done", `You checked in at ${hm12(inM)}. Remember to check out.`, k, APP_URL + "#checkin"); mark(k); }
+      if (now.mins >= due && now.mins < 23 * 60 && !was(k)) { queue(us, e.checkinOnly ? "Time to check out" : "Your 8 hours are done", e.checkinOnly ? "Remember to check out before you leave." : `You checked in at ${hm12(inM)}. Remember to check out.`, k, APP_URL + "#checkin"); mark(k); }
     }
     // 5. no check-out on the last working day (sent from 9 AM) — not for check-in only staff
     if (e.checkinOnly) continue;
