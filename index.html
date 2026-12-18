@@ -3187,6 +3187,17 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
   #pushMenu:empty{display:none}
   .brand{gap:4px!important}
 }
+
+.pr-list{padding:6px 14px}
+.pr-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.pr-row:first-child{border-top:0}
+.pr-ph{width:54px;height:54px;border-radius:14px;object-fit:cover;flex:none}
+.pr-row .av{width:54px;height:54px;border-radius:14px;flex:none}
+.pr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pr-main small{color:var(--muted)}
+.pr-line{font-size:13.5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pr-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:600px){ .pr-row{flex-wrap:wrap} .pr-acts{width:100%;justify-content:stretch} .pr-acts .btn{flex:1} }
 </style>
 </head>
 <body>
@@ -3201,6 +3212,7 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
       <a href="#numbers" data-v="numbers" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M8.5 14.5h3"/></svg>Company numbers</a>
       <a href="#attendance" data-v="attendance" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="14" height="13" rx="1.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3M7 12.5l2 2 4-4"/></svg>Attendance</a>
       <a href="#faceatt" data-v="faceatt" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7V4.5A1.5 1.5 0 0 1 4.5 3H7M13 3h2.5A1.5 1.5 0 0 1 17 4.5V7M17 13v2.5a1.5 1.5 0 0 1-1.5 1.5H13M7 17H4.5A1.5 1.5 0 0 1 3 15.5V13"/><circle cx="10" cy="9" r="2.6"/><path d="M6.2 14.5c.8-1.6 2.2-2.4 3.8-2.4s3 .8 3.8 2.4"/></svg>Face attendance</a>
+      <a href="#presence" data-v="presence" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="7" r="2.8"/><path d="M3 16.5c.6-3 2.6-4.6 5-4.6 1.3 0 2.5.5 3.4 1.3"/><path d="M12.5 15.2l1.9 1.9 3.6-3.8"/></svg>Team presence</a>
       <a href="#leave" data-v="leave" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16c0-6 4-11 12-12-1 8-6 12-12 12z"/><path d="M4 16l6-6"/></svg>Leave<span class="count" id="pendingCount" hidden></span></a>
       <a href="#payroll" data-v="payroll" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5" width="15" height="10" rx="1.5"/><circle cx="10" cy="10" r="2.2"/><path d="M5 8v4M15 8v4"/></svg>Payroll</a>
       <a href="#incentives" data-v="incentives" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15l4.5-4.5 3 3L17 7"/><path d="M12.5 7H17v4.5"/></svg>Incentives</a>
@@ -3277,6 +3289,7 @@ const myEmp = () => (ME && ME.active!==false && ME.empId && S.emps[ME.empId]?.st
 function perm(v){
   if(!ME || ME.active===false || ME.pending) return "none";
   if(ckOnly()) return v==="checkin" ? "edit" : "none";   // check-in only staff: nothing but Check in
+  if(v==="presence") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit") || (myEmp() && Object.keys(SUP.team).length)) ? "edit" : "none";   // daily presence approval for check-in only staff
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // face registration: owner and Attendance editors
   if(v==="incentives") return isOwnerV ? "edit" : "none";
@@ -3328,7 +3341,9 @@ function wrapDoc(r){ return {id:r.id, path:r.path, get:()=>r.get(), onSnapshot:(
 function wrapCol(c){ const w = wrapQ(c); w.path = c.path; w.doc = id => wrapDoc(id===undefined ? c.doc() : c.doc(id)); w.add = async d => { const g = deny(c.path); if(g) return g; return wrapDoc(await c.add(d)); }; return w; }
 function guardDb(raw){ return {doc:pp=>wrapDoc(raw.doc(pp)), collection:pp=>wrapCol(raw.collection(pp)),
   batch: ops => { for(const o of ops){ const g = deny(o.path); if(g) return g; } return raw.batch(ops); }, SERVER_TIME: raw.SERVER_TIME}; }
-const S = { emps:{}, sal:{}, att:{}, leaves:{}, runs:{}, inc:{}, cfgDoc:{}, incCfg:{}, reg:{}, ci:{}, slips:{}, myinc:{}, dir:{}, perms:{}, nums:{} };
+const S = { emps:{}, sal:{}, att:{}, leaves:{}, runs:{}, inc:{}, cfgDoc:{}, incCfg:{}, reg:{}, ci:{}, slips:{}, myinc:{}, dir:{}, perms:{}, nums:{}, presence:{} };
+// supervisor of check-in only staff (an employee login): the people they approve, and the day being looked at
+const SUP = {team:{}, loaded:false, day:"", rows:{}, busy:false};
 const CFG_DEF = {payDay:5, incDay:20};
 const monthlyPay = s => s ? (+s.pay || ((+s.basic||0)+(+s.hra||0)+(+s.allowance||0))) : 0;
 const cfg = () => { const c = {...CFG_DEF}; for(const k of Object.keys(CFG_DEF)) if(typeof S.cfgDoc[k]==="number") c[k]=S.cfgDoc[k]; return c; };
@@ -3368,7 +3383,7 @@ const activeEmps = (d=today) => empList().filter(e => activeOn(e,d));
 const realEmps = (d=today) => activeEmps(d).filter(e => !e.test);   // test accounts left out of counts and incentives
 function leaveOn(id, d){ return (idx().lvEmp[id] || []).find(l => l.from<=d && l.to>=d); }
 function statusOn(id, d){ return memo("st", id + "|" + d, () => statusOn0(id, d)); }
-function statusOn0(id, d){ const m = S.att[d]?.marks?.[id]; if(m) return m; if(leaveOn(id,d)) return "L"; const c = ciEval(ciFor(id, d)); if(c) return (c.noOut && d < today) ? "HD" : c.st; if(autoAbsent(id, d)) return "A"; return null; }
+function statusOn0(id, d){ const m = S.att[d]?.marks?.[id]; if(m) return m; if(leaveOn(id,d)) return "L"; if(S.presence[`${d}_${id}`]?.status==="rejected") return "A"; const c = ciEval(ciFor(id, d)); if(c) return (c.noOut && d < today) ? "HD" : c.st; if(autoAbsent(id, d)) return "A"; return null; }
 // Paid-leave ledger: +1 at the start of every month from LEAVE_START (or the joining month), leave days use the balance in date order,
 // and any leave day with no balance left is unpaid (loss of pay).
 let LEDGER = {};
@@ -3560,6 +3575,7 @@ function subscribe(){
     sub(db.collection("leaves").onSnapshot(s => { S.leaves={}; intoMap(S.leaves, s); hideTest(); render(); }, quiet));
     sub(db.collection("perms").where("date", ">=", shiftYm(today.slice(0,7), -2) + "-01").onSnapshot(s => { S.perms={}; intoMap(S.perms, s); hideTest(); render(); }, quiet));
     sub(db.doc("data/hr/config/payroll").onSnapshot(d => { S.cfgDoc = d.exists ? d.data() : {}; render(); }, quiet));
+    sub(db.collection("presence").where("date", ">=", shiftYm(today.slice(0,7), -2) + "-01").onSnapshot(s => { S.presence = {}; intoMap(S.presence, s); render(); }, quiet));
     CI_FROM = shiftYm(today.slice(0,7), -1) + "-01";
     // check-ins never change once the day is over: use the copy saved on this device for older days and only
     // download the days since that copy was made (a full download at most once a week)
@@ -3591,6 +3607,8 @@ function subscribe(){
     sub(db.collection("attfix").where("empId", "==", me).onSnapshot(s => { S.att = {}; s.docs.forEach(d => { const x = d.data(); if(x.date && x.mark) S.att[x.date] = {marks:{[me]:x.mark}}; }); render(); }, quiet));
     sub(db.collection("leaves").where("empId", "==", me).onSnapshot(s => { S.leaves = {}; intoMap(S.leaves, s); render(); }, quiet));
     sub(db.collection("perms").where("empId", "==", me).onSnapshot(s => { S.perms = {}; intoMap(S.perms, s); render(); }, quiet));
+    // supervisors: the check-in only staff who report to them
+    sub(db.collection("employees").where("supervisor", "==", me).onSnapshot(s => { SUP.team = {}; s.docs.forEach(d => { const x = d.data(); if(!x.test && (x.status||"Active") !== "Exited") SUP.team[d.id] = x; }); SUP.loaded = true; SUP.day = ""; render(); }, () => { SUP.loaded = true; }));
   }
   if(me){
     sub(db.collection("payslips").where("empId", "==", me).onSnapshot(s => { S.slips = {}; intoMap(S.slips, s); render(); }, quiet));
@@ -3838,6 +3856,7 @@ function roleLabel(u){ if(!u) return ""; if(u.role==="owner") return "Administra
 const TABS = [["checkin","Today",'<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'],
   ["myatt","Attendance",'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8.5 14.5l2.2 2.2 4.8-4.8"/>'],
   ["myleave","Leave",'<path d="M5 19c0-7.5 5-13.5 14-14.5-1.2 9.5-7.2 14.5-14 14.5z"/><path d="M5 19l7-7"/>'],
+  ["presence","Presence",'<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.7-3.4 3.2-5.2 6-5.2 1.5 0 2.9.5 3.9 1.4"/><path d="M14.5 17.5l2.2 2.2 4.3-4.5"/>'],
   ["team","Team",'<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.7-3.4 3.2-5.2 6-5.2s5.3 1.8 6 5.2"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.6 14.6c1.6.7 2.7 2.3 3 4.9"/>'],
   ["myslips","Pay",'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>']];
 // Staff get the sections they use most, plus "More" to open the full menu.
@@ -4735,6 +4754,7 @@ const PLACES = [
 const placeName = id => id==="field" ? "Field" : PLACES.find(p=>p.id===id)?.name || id || "—";
 const placeLbl = s => s ? placeName(s.place) + (s.note ? " · " + s.note : "") : "";
 const fieldOk = () => !!S.emps[myEmp()]?.fieldOk;
+const LC_NOTE = "5 PM location check", LC_FROM = 17*60, LC_TO = 18*60 + 30;   // check-in only staff: no check-out, a location check between 5:00 and 6:30 PM instead
 // "check-in only" staff (guards, labourers): the app shows only Check in, and each check-in / check-out photo must match the face HR registered
 const ckOnly = () => !!ME && ME.role==="employee" && !!myEmp() && !!S.emps[myEmp()]?.checkinOnly;
 let FA = null;
@@ -4755,6 +4775,69 @@ async function faceCheck(src){
   if(!r) return {ok:false, msg:"No face found in the photo. Hold the phone in front of your face, in good light, and try again."};
   const d = Math.min(...f.data().desc.map(b64ToF32).map(x => m.euclideanDistance(x, r.descriptor)));
   return d < 0.5 ? {ok:true, d:Math.round(d*100)/100} : {ok:false, msg:"Your face didn't match the registered face. Look straight at the camera in good light and try again. If it keeps failing, ask HR to register your face again."};
+}
+// ---- Team presence: the supervisor (or HR) approves each day's presence of check-in only staff ----
+const supStaffMode = () => isOwnerV || (isStaffU() && ME.perms?.attendance==="edit");
+function supTeam(){
+  if(supStaffMode()) return Object.fromEntries(Object.entries(S.emps).filter(([, e]) => e.checkinOnly && (e.status||"Active") !== "Exited"));
+  return SUP.team;
+}
+async function supLoad(d){
+  if(SUP.busy) return; SUP.busy = true; const ids = Object.keys(supTeam()); const staff = supStaffMode();
+  const get = async p => { try{ const x = await db.doc(p).get(); return x.exists ? x.data() : null; }catch(_){ return null; } };
+  try{ await Promise.all(ids.map(async id => { const k = `${d}_${id}`;
+    const [c, pr, img] = await Promise.all([staff ? S.ci[k] || null : get("checkins/"+k), staff ? S.presence[k] || null : get("presence/"+k), get(`selfies/${k}_in`)]);
+    SUP.rows[k] = {c, pr, img:img?.img || ""}; })); }
+  finally{ SUP.busy = false; SUP.loadedDay = d; render(); }
+}
+function presenceView(){
+  const team = supTeam(), ids = Object.keys(team).sort((a, b) => (team[a].name||"").localeCompare(team[b].name||""));
+  const days = [0, 1, 2].map(n => addDays(today, -n)); const d = days.includes(SUP.day) ? SUP.day : today; SUP.day = d;
+  if(SUP.loadedDay !== d && !SUP.busy) setTimeout(() => supLoad(d), 0);
+  const staff = supStaffMode();
+  const row = id => { const k = `${d}_${id}`, r = SUP.rows[k] || {}, e = team[id] || {};
+    const c = staff ? S.ci[k] : r.c, pr = staff ? S.presence[k] : r.pr, v = ciEval(c);
+    const off = isOff(d), lv = staff && leaveOn(id, d);
+    const inTxt = c ? `In <b>${tmIST(c.in.t)}</b> · ${esc(placeLbl(c.in))}${v?.late ? ` <span class="tag warn">Late</span>` : ""}` : off ? "Weekly off / holiday" : lv ? "On leave" : "No check-in";
+    const lcTxt = !c ? "" : v?.lc ? `<span class="tag ok">5 PM check ✓ ${tmIST(c.out.t)}</span>` : c.out ? `Out ${tmIST(c.out.t)}` : (d < today || istNow().mins >= LC_TO) ? `<span class="tag warn">No 5 PM check · half day</span>` : `<span class="tag mute">5 PM check pending</span>`;
+    const st = pr?.status==="approved" ? `<span class="tag ok">Approved</span>` : pr?.status==="rejected" ? `<span class="tag bad">Rejected · absent</span>` : c ? `<span class="tag warn">Waiting</span>` : "";
+    const btns = c ? `<button class="btn ${pr?.status==="approved" ? "primary" : ""}" data-act="pr-set" data-id="${id}" data-s="approved" ${pr?.status==="approved" ? "disabled" : ""}>Approve</button><button class="btn ${pr?.status==="rejected" ? "danger" : ""}" data-act="pr-set" data-id="${id}" data-s="rejected" ${pr?.status==="rejected" ? "disabled" : ""}>Reject</button>` : "";
+    const ph = r.img ? `<img class="pr-ph" src="${r.img}" alt="">` : `<span class="av">${esc(initials(e.name||""))}</span>`;
+    return `<div class="pr-row">${ph}<div class="pr-main"><b>${esc(e.name||id)}</b><small>${esc(e.designation||"")}</small><div class="pr-line">${inTxt}</div><div class="pr-line">${lcTxt} ${st}</div></div><div class="pr-acts">${btns}</div></div>`; };
+  const waiting = ids.filter(id => { const k = `${d}_${id}`; const c = staff ? S.ci[k] : SUP.rows[k]?.c; const pr = staff ? S.presence[k] : SUP.rows[k]?.pr; return c && !pr; }).length;
+  const chips = `<div class="seg" role="group" aria-label="Day">${days.map((x, i) => `<button data-act="pr-day" data-d="${x}" aria-pressed="${x===d}" style="${x===d?"background:var(--accent);color:var(--accent-ink)":""}">${i===0 ? "Today" : i===1 ? "Yesterday" : fmtDs(x)}</button>`).join("")}</div>`;
+  return head("Team presence", "Check and approve the day's presence by day end", chips + (waiting ? `<button class="btn primary" data-act="pr-all">Approve all ${waiting}</button>` : "")) +
+    `<div class="banner info"><span>Check each person's check-in photo and 5 PM location check, then approve. <b>Reject</b> marks the day absent. A day with no 5 PM location check counts as a half day.</span></div>` +
+    (!ids.length ? `<div class="panel"><p class="empty">No one to approve yet. Check-in only staff appear here once HR sets you as their supervisor.</p></div>`
+      : SUP.loadedDay !== d && !staff ? `<div class="panel"><p class="empty"><span class="spin"></span> Loading…</p></div>`
+      : `<div class="panel pr-list">${ids.map(row).join("")}</div>`);
+}
+async function presenceSet(id, status, btn){
+  const d = SUP.day || today, k = `${d}_${id}`; if(btn) btn.disabled = true;
+  const doc = {empId:id, date:d, status, by:ME.uid, byName:ME.name || "", at:new Date().toISOString()};
+  try{ await db.doc("presence/"+k).set(doc); (SUP.rows[k] ||= {}).pr = doc; if(supStaffMode()) S.presence[k] = doc; render(); toast(status==="approved" ? "Approved" : "Rejected — marked absent"); }
+  catch(e){ if(btn) btn.disabled = false; fail(e); }
+}
+async function presenceAll(btn){
+  const d = SUP.day || today, staff = supStaffMode(); btn.disabled = true;
+  const ids = Object.keys(supTeam()).filter(id => { const k = `${d}_${id}`; const c = staff ? S.ci[k] : SUP.rows[k]?.c; const pr = staff ? S.presence[k] : SUP.rows[k]?.pr; return c && !pr; });
+  try{ for(const id of ids){ const k = `${d}_${id}`; const doc = {empId:id, date:d, status:"approved", by:ME.uid, byName:ME.name || "", at:new Date().toISOString()};
+      await db.doc("presence/"+k).set(doc); (SUP.rows[k] ||= {}).pr = doc; if(staff) S.presence[k] = doc; }
+    render(); toast(`Approved ${ids.length}`); }
+  catch(e){ btn.disabled = false; render(); fail(e); }
+}
+// check-in only staff: the 5 PM location check (no photo) — inside an office area it records the end of a full day
+async function lcCheck(){
+  const id = myEmp(); if(!id) return;
+  const now = istNow(); if(now.mins < LC_FROM || now.mins >= LC_TO){ toast("The location check is open from 5:00 to 6:30 PM."); return; }
+  CK.kind = "out"; CK.err = ""; CK.acc = 0; CK.step = "locating"; render();
+  try{
+    const pos = await getPos(); const n = nearestPlace(pos.lat, pos.lng);
+    if(n.d > n.p.r){ CK.step = "idle"; CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. Do the location check at an office location (Head Office, Site Office, Home Office, Vruksha or Vistara).`; render(); return; }
+    await db.collection("checkins").doc(`${now.date}_${id}`).update({out:{t:db.SERVER_TIME, lat:+pos.lat.toFixed(6), lng:+pos.lng.toFixed(6), acc:Math.round(pos.acc), place:n.p.id, dist:Math.round(n.d), note:LC_NOTE}});
+    ckReset(); render(); toast(`Location confirmed at ${n.p.name} — full day`);
+  }catch(e){ CK.step = "idle"; CK.err = e && e.msg ? e.msg : e && e.fb==="permission-denied" ? "The server refused the location check. Make sure your phone's date and time are set to automatic." : "Couldn't save. Check your internet connection and try again."; render();
+    if(e && e.code===1) locHelp("blocked", "out"); }
 }
 async function ckVerify(src){
   CK.faceOk = false; CK.step = "verify"; render();
@@ -4804,7 +4887,8 @@ function ciEval(c){
   if(late && c.permLate!=null && inM <= c.permLate){ late = false; pLate = true; }
   if(early && c.permEarly!=null && outM >= c.permEarly){ early = false; pEarly = true; }
   let forgiven = false; if(late && c.forgiven){ late = false; forgiven = true; }
-  return {st, late, early, pLate, pEarly, forgiven, reqOut: reqOutM(inM), manualIn: !!c.in.manual, backIn: !!c.in.back, manualOut: !!c.out?.manual, noOut: !c.out, inM, outM, lowAcc: (c.in.acc||0) > 100};
+  const lc = c.out?.note === LC_NOTE; if(lc) early = false;   // check-in only staff: the 5 PM location check at an office = full day
+  return {lc, st, late, early, pLate, pEarly, forgiven, reqOut: reqOutM(inM), manualIn: !!c.in.manual, backIn: !!c.in.back, manualOut: !!c.out?.manual, noOut: !c.out, inM, outM, lowAcc: (c.in.acc||0) > 100};
 }
 // From the go-live date, a working day with no check-in, mark or leave counts as absent (today only after 6 PM).
 function autoAbsent(id, d){
@@ -4985,6 +5069,9 @@ async function giveConsent(){ try{ await db.doc("users/"+ME.uid).update({consent
 
 function ciFlags(c, v, d){
   const f = [];
+  if(c && S.emps[c.empId]?.checkinOnly){ const pr = S.presence[`${d}_${c.empId}`];
+    if(v?.lc) f.push(`<span class="pill ok">5 PM check ✓</span>`);
+    f.push(pr?.status==="approved" ? `<span class="pill ok">Approved${pr.byName ? " · " + esc(pr.byName) : ""}</span>` : pr?.status==="rejected" ? `<span class="pill bad">Rejected${pr.byName ? " · " + esc(pr.byName) : ""} · absent</span>` : `<span class="pill mute">Awaiting supervisor</span>`); }
   if(v?.late) f.push(`<span class="pill warn">Late</span>`);
   if(v?.st==="HD") f.push(`<span class="pill warn">Half day</span>`);
   if(v?.early) f.push(`<span class="pill warn">Short hours</span>`);
@@ -5047,12 +5134,17 @@ function checkinCard(){
   else if(!c){ top = ckState("Not checked in","idle");
     body = `<div class="ck-center"><p class="ck-time" id="clock">${tmIST(new Date())}</p><p class="ck-sub">8-hour day · start between 9:30 and 10:15${fieldOk() ? " · field check-in on" : ""}</p></div>
       <button class="btn primary ck-go" data-act="ci-in">${PIN}<span>Check in</span></button>`; }
+  else if(!c.out && ckOnly()){ top = ckState("Checked in","live");
+    body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b><small>${esc(placeLbl(c.in))}</small></div><div><span>5 PM check</span><b>${now.mins >= LC_TO ? "Missed" : "Pending"}</b><small>${tag}</small></div></div>` +
+      (now.mins >= LC_FROM && now.mins < LC_TO ? `<p class="ck-sub ck-due">Confirm you're at an office location for a full day.</p><button class="btn primary ck-go" data-act="ci-lc">${PIN}<span>Do the 5 PM location check</span></button>`
+       : now.mins < LC_FROM ? `<p class="ck-sub ck-due">No check-out needed. At <b>5:00 PM</b> the app asks you to confirm your location — be at an office location for a full day.</p>`
+       : `<p class="ck-sub ck-due">The 5 PM location check was missed, so today counts as a half day.</p>`); }
   else if(!c.out){ top = ckState("Checked in","live");
     body = `<div class="ck-split"><div><span>In</span><b>${tmIST(c.in.t)}</b><small>${esc(placeLbl(c.in))}</small></div><div><span>Working</span><b>${m2hm(Math.max(0,worked))}</b><small>${tag}</small></div></div>
       <p class="ck-sub ck-due">${now.mins >= v.reqOut ? "8 hours done — you can check out." : `You can check out from <b>${hm12(m2t(v.reqOut))}</b>`}</p>
       <button class="btn primary ck-go ck-out" data-act="ci-out">Check out</button>`; }
   else { top = ckState("Done for today","done");
-    body = `<div class="ck-split three"><div><span>In</span><b>${tmIST(c.in.t)}</b></div><div><span>Out</span><b>${tmIST(c.out.t)}</b></div><div><span>Worked</span><b>${m2hm(Math.max(0,worked))}</b></div></div>
+    body = `<div class="ck-split three"><div><span>In</span><b>${tmIST(c.in.t)}</b></div><div><span>${v.lc ? "5 PM check" : "Out"}</span><b>${tmIST(c.out.t)}</b></div><div><span>Worked</span><b>${m2hm(Math.max(0,worked))}</b></div></div>
       <div class="ck-foot">${tag}${v.early ? `<span class="tag warn">Short hours</span>` : v.pEarly ? `<span class="tag ok">Early · permitted</span>` : ""}<span class="ck-place">${PIN}${esc(placeLbl(c.in))}</span></div>`; }
   const askLate = !ckOnly() && v && v.late && CK.step==="idle" && !permList().some(p => p.empId===id && p.date===now.date && (p.type==="late"||p.type==="back") && p.status!=="rejected")
     ? `<div class="ck-row ck-perms"><button class="btn ghost ck-link ck-perm" data-mpquick="late|${now.date}">Ask late permission</button><button class="btn ghost ck-link ck-perm" data-mpquick="back|${now.date}">Came in earlier? Backdate</button></div>` : "";
@@ -5305,6 +5397,7 @@ async function numPdf(btn){
     filename:`srigandha-company-numbers-${today}.pdf`, auto:true, nowrap:[0,1,5,6,7]});
 }
 const VIEWS = {
+presence(){ return presenceView(); },
 faceatt(){
   return head("Face attendance", "Face check-in for guards and labourers") + `<div class="banner info"><span>Register the face of each guard or labourer whose employee record has <b>Check-in only app · face check-in</b> ticked. They check in and out on their own phone, and the photo must match the face registered here. Their check-ins appear in Attendance and count in Payroll like everyone else's.</span></div>
   <div class="fa-host" style="padding:0;overflow:hidden;border-radius:18px"><iframe id="faFrame" src="face/?embed=1" allow="camera; geolocation" title="Face attendance" allowtransparency="true" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:transparent;color-scheme:normal"></iframe></div>`;
@@ -5869,7 +5962,8 @@ function empDrawer(id){
       ${fld("exitDate","Last working day","date")}
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_waive" ${e.incWaive?"checked":""} ${ro}> <span><b>Waive the 3-month wait for incentives</b><small>${incWaitTxt(e)}</small></span></label>
       ${isOwnerV ? `<label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_test" ${e.test?"checked":""}> <span><b>Test account</b><small>Only you (the administrator) can see this employee. Kept out of payroll, incentives, the team directory and everyone else's screens. Use it to try the app as an employee.</small></span></label>` : ""}
-      <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_conly" ${e.checkinOnly?"checked":""} ${ro}> <span><b>Check-in only app · face check-in</b><small>For guards and labourers. Their login shows only Check in / Check out, and the photo must match the face registered in Face attendance.</small></span></label>
+      <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_conly" ${e.checkinOnly?"checked":""} ${ro}> <span><b>Check-in only app · face check-in</b><small>For guards and labourers. Their login shows only Check in, the photo must match the face registered in Face attendance, and a 5 PM location check at an office location makes it a full day (no check-out).</small></span></label>
+      <div class="field full"><label for="f_supervisor">Supervisor · approves their daily presence</label><select id="f_supervisor" ${ro}><option value="">None</option>${Object.entries(S.emps).filter(([k, o]) => k!==id && !o.checkinOnly && !o.test && (o.status||"Active")!=="Exited").sort((a, b) => (a[1].name||"").localeCompare(b[1].name||"")).map(([k, o]) => `<option value="${k}" ${e.supervisor===k?"selected":""}>${esc(o.name)}</option>`).join("")}</select></div>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_field" ${e.fieldOk?"checked":""} ${ro}> <span><b>Field check-in</b><small>Can check in and out from anywhere, such as client sites. Location and selfie are still recorded, and they note where they are.</small></span></label>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_incElig" ${e.noIncentive?"":"checked"} ${NO_INCENTIVE.has(e.dept)?"disabled":""} ${ro}> <span><b>Eligible for incentives</b><small>${NO_INCENTIVE.has(e.dept)?`${esc(e.dept)} staff don't earn incentives.`:"Untick to leave this person out of the Incentives screen and exports."}</small></span></label>
     </div>
@@ -5896,7 +5990,7 @@ async function saveEmp(){
   if(!id0 && S.emps[id]) id = "emp-" + Date.now().toString(36);
   const status=v("status"); let exitDate=v("exitDate");
   if(status==="Exited" && !exitDate) exitDate = today;
-  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), bloodGroup:v("bloodGroup"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, checkinOnly: !!$("#f_conly")?.checked, test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
+  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), bloodGroup:v("bloodGroup"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, checkinOnly: !!$("#f_conly")?.checked, supervisor: $("#f_supervisor")?.value || "", test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
   const btn = document.querySelector('[data-act="save-emp"]'); btn.disabled = true;
   try{
     await db.collection("employees").doc(id).set(doc);
@@ -6615,6 +6709,10 @@ document.addEventListener("click", async ev => {
   else if(a==="consent-ok") giveConsent();
   else if(a==="ci-in") locStart("in");
   else if(a==="ci-out") locStart("out");
+  else if(a==="ci-lc") lcCheck();
+  else if(a==="pr-set") presenceSet(t.dataset.id, t.dataset.s, t);
+  else if(a==="pr-all") presenceAll(t);
+  else if(a==="pr-day"){ SUP.day = t.dataset.d; SUP.rows = {}; render(); }
   else if(a==="push-on") pushTurnOn(false);
   else if(a==="push-off") pushTurnOff();
   else if(a==="push-later"){ lsSet("apPushNo", "1"); render(); toast("You can turn notifications on later from the menu."); }
@@ -6717,7 +6815,7 @@ document.addEventListener("keydown", async ev => {
 
 Object.assign(VIEWS, MORE_VIEWS);
 const hzOld = () => { if(location.hash === "#checkins") location.replace("#attendance"); }; hzOld(); addEventListener("hashchange", hzOld);
-const VALID = ["home","master","numbers","dashboard","employees","attendance","faceatt","leave","payroll","incentives","access","checkin","checkins","myatt","myleave","myslips","myinc","team","selftest"];
+const VALID = ["home","master","numbers","dashboard","employees","attendance","faceatt","presence","leave","payroll","incentives","access","checkin","checkins","myatt","myleave","myslips","myinc","team","selftest"];
 // ---- phone: slide-out menu ----
 const isPhone = () => matchMedia("(max-width:760px)").matches;
 function setNav(open){ document.body.classList.toggle("navopen", open); const sc=$("#navScrim"); if(sc) sc.hidden = !open; const t=$("#navToggle"); if(t){ t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open?"Close menu":"Open menu"); } if(open){ const a=document.querySelector("#nav a[aria-current]")||document.querySelector("#nav a:not([hidden])"); if(a) setTimeout(()=>a.focus({preventScroll:true}),260); } }

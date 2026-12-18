@@ -45,6 +45,11 @@ service cloud.firestore {
         || near(p.lat, p.lng, 13.057363, 77.390734, 0.0018, 0.0019)); // Vistara, 150 m
     }
     // field staff (ticked by HR on their employee record) may check in / out anywhere; GPS is still recorded
+    // check-in only staff (guards, labourers) and their supervisor
+    function idEmp(id) { return id.split('_')[1]; }   // checkins / presence ids are date_empId, selfies date_empId_kind
+    function supOf(e) { return empOk() && get(/databases/$(database)/documents/employees/$(e)).data.get('supervisor', '') == myEmp(); }
+    function ckOnlyMe() { return get(/databases/$(database)/documents/employees/$(myEmp())).data.get('checkinOnly', false) == true; }
+    function istMins() { let t = request.time + duration.value(330, 'm'); return t.hours() * 60 + t.minutes(); }
     function fieldOk() { return get(/databases/$(database)/documents/employees/$(myEmp())).data.get('fieldOk', false) == true; }
     function validStamp(p) {
       return p.keys().hasOnly(['t', 'lat', 'lng', 'acc', 'place', 'dist', 'note'])
@@ -82,7 +87,7 @@ service cloud.firestore {
 
     // ---------- HR records ----------
     match /employees/{id} {
-      allow read: if isStaff() || (empOk() && id == myEmp());
+      allow read: if isStaff() || (empOk() && id == myEmp()) || (empOk() && resource.data.supervisor == myEmp());
       allow write: if canEdit('employees');
     }
     // ---- Plot Register app (/plots): its own collections, all named pr_… ----
@@ -201,9 +206,23 @@ service cloud.firestore {
       allow write: if canEdit('attendance');
     }
 
+    // ---------- daily presence approval of check-in only staff (by their supervisor, or HR) ----------
+    match /presence/{id} {
+      allow read: if isStaff() || (empOk() && (idEmp(id) == myEmp() || supOf(idEmp(id))));
+      allow write: if canEdit('attendance')
+        || (supOf(idEmp(id))
+            && request.resource.data.empId == idEmp(id)
+            && id == request.resource.data.date + '_' + request.resource.data.empId
+            && request.resource.data.date <= istDate() && request.resource.data.date >= istDateAgo(3)
+            && request.resource.data.status in ['approved', 'rejected']
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.keys().hasOnly(['empId', 'date', 'status', 'by', 'byName', 'at']));
+    }
+
     // ---------- GPS check-in ----------
     match /checkins/{id} {
       allow read: if isStaff() || mine(resource.data);
+      allow get: if supOf(idEmp(id));
       // check in: own record, today's date, server time, inside a check-in place
       allow create: if canEdit('attendance')
         || (mine(request.resource.data)
@@ -218,11 +237,14 @@ service cloud.firestore {
             && resource.data.date == istDate()
             && !('out' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['out'])
-            && validStamp(request.resource.data.out));
+            && validStamp(request.resource.data.out)
+            // check-in only staff: no check-out, only the 5 PM location check (5:00–6:30 PM)
+            && (!ckOnlyMe() || (istMins() >= 1020 && istMins() < 1110 && request.resource.data.out.get('note', '') == '5 PM location check')));
       allow delete: if canEdit('attendance');
     }
     match /selfies/{id} {
       allow read: if canSeeCheckins();
+      allow get: if supOf(idEmp(id));
       allow create: if mine(request.resource.data)
         && (id == istDate() + '_' + myEmp() + '_in' || id == istDate() + '_' + myEmp() + '_out')
         && request.resource.data.kind in ['in', 'out']

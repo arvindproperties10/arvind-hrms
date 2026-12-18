@@ -4,6 +4,8 @@
 //  • employees: not checked in by 10:00 on a working day (once a day)
 //  • employees: 8 hours done — remember to check out (once a day)
 //  • employees: no check-out yesterday — ask for a forgot check-out (once per day missed)
+//  • check-in only staff (guards, labourers): 5 PM location check reminder instead of the check-out ones
+//  • their supervisor: at 6:30 PM, people still waiting for today's presence approval
 // Needs the FIREBASE_SA secret (the Firebase service-account key, as JSON). Without it the job does nothing.
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -121,6 +123,14 @@ if (now.mins >= 9 * 60 && now.mins < 23 * 60) {
       const k = `ci_${today}_${id}`;
       if (!was(k)) { queue(us, "You haven't checked in yet", `Good morning ${(e.name || "").split(" ")[0]} — tap to check in. Late after 10:15 AM.`, k, APP_URL + "#checkin"); mark(k); }
     }
+    // 4b. check-in only staff: the 5 PM location check (open 5:00–6:30 PM), no check-out reminders
+    if (e.checkinOnly) {
+      if (c?.in?.t && !c.out && now.mins >= 17 * 60 && now.mins < 18 * 60 + 30) {
+        const k = `lc_${today}_${id}`;
+        if (!was(k)) { queue(us, "5 PM location check", `Tap to confirm you're at the office — it makes today a full day. Open until 6:30 PM.`, k, APP_URL + "#checkin"); mark(k); }
+      }
+      continue;
+    }
     // 4. 8 hours done, still checked in
     if (c?.in?.t && !c.out) {
       const inM = ist(toDate(c.in.t)).mins, due = reqOut(inM);
@@ -132,6 +142,22 @@ if (now.mins >= 9 * 60 && now.mins < 23 * 60) {
     if (y?.in?.t && !y.out && !permsY.some(p => p.empId === id && p.type === "out" && p.status !== "rejected")) {
       const k = `nco_${yday}_${id}`;
       if (!was(k)) { queue(us, "No check-out yesterday", `You didn't check out on ${yday}, so it counts as a half day. Ask for a forgot check-out within 2 days.`, k, APP_URL + "#myleave"); mark(k); }
+    }
+  }
+}
+
+// ---- 6. supervisors: today's presence still waiting for approval (from 6:30 PM, once a day) ----
+if (now.mins >= 18 * 60 + 30 && now.mins < 23 * 60) {
+  const E = await emps(); await people();
+  const sups = {};
+  for (const [id, e] of Object.entries(E)) if (e.checkinOnly && e.supervisor && !e.test && (e.status || "Active") !== "Exited") (sups[e.supervisor] ||= []).push(id);
+  if (Object.keys(sups).length) {
+    const ci = {}; (await db.collection("checkins").where("date", "==", today).get()).docs.forEach(d => ci[d.id] = d.data());
+    const pr = new Set((await db.collection("presence").where("date", "==", today).get()).docs.map(d => d.id));
+    for (const [sup, ids] of Object.entries(sups)) {
+      const waiting = ids.filter(id => ci[`${today}_${id}`] && !pr.has(`${today}_${id}`)).length;
+      const k = `pr_${today}_${sup}`;
+      if (waiting && !was(k)) { queue(usersOfEmp(sup), "Approve today's presence", `${waiting} ${waiting === 1 ? "person is" : "people are"} waiting for your approval today. Tap to review.`, k, APP_URL + "#presence"); mark(k); }
     }
   }
 }
