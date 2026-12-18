@@ -4,7 +4,7 @@
 //  • employees: not checked in by 10:00 on a working day (once a day)
 //  • employees: 8 hours done — remember to check out (once a day)
 //  • employees: no check-out yesterday — ask for a forgot check-out (once per day missed)
-//  • check-in only staff (guards, labourers): 5 PM location check reminder instead of the check-out ones
+//  • check-in only staff (guards, labourers): no "ask for a forgot check-out" — their supervisor's approval covers it
 //  • their supervisor: at 6:30 PM, people still waiting for today's presence approval
 // Needs the FIREBASE_SA secret (the Firebase service-account key, as JSON). Without it the job does nothing.
 import { initializeApp, cert } from "firebase-admin/app";
@@ -123,21 +123,14 @@ if (now.mins >= 9 * 60 && now.mins < 23 * 60) {
       const k = `ci_${today}_${id}`;
       if (!was(k)) { queue(us, "You haven't checked in yet", `Good morning ${(e.name || "").split(" ")[0]} — tap to check in. Late after 10:15 AM.`, k, APP_URL + "#checkin"); mark(k); }
     }
-    // 4b. check-in only staff: the 5 PM location check (open 5:00–6:30 PM), no check-out reminders
-    if (e.checkinOnly) {
-      if (c?.in?.t && !c.out && now.mins >= 17 * 60 && now.mins < 18 * 60 + 30) {
-        const k = `lc_${today}_${id}`;
-        if (!was(k)) { queue(us, "5 PM location check", `Tap to confirm you're at the office — it makes today a full day. Open until 6:30 PM.`, k, APP_URL + "#checkin"); mark(k); }
-      }
-      continue;
-    }
     // 4. 8 hours done, still checked in
     if (c?.in?.t && !c.out) {
       const inM = ist(toDate(c.in.t)).mins, due = reqOut(inM);
       const k = `co_${today}_${id}`;
       if (now.mins >= due && now.mins < 23 * 60 && !was(k)) { queue(us, "Your 8 hours are done", `You checked in at ${hm12(inM)}. Remember to check out.`, k, APP_URL + "#checkin"); mark(k); }
     }
-    // 5. no check-out on the last working day (sent from 9 AM)
+    // 5. no check-out on the last working day (sent from 9 AM) — not for check-in only staff
+    if (e.checkinOnly) continue;
     const y = ci[`${yday}_${id}`];
     if (y?.in?.t && !y.out && !permsY.some(p => p.empId === id && p.type === "out" && p.status !== "rejected")) {
       const k = `nco_${yday}_${id}`;

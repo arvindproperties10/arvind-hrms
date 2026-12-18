@@ -48,8 +48,6 @@ service cloud.firestore {
     // check-in only staff (guards, labourers) and their supervisor
     function idEmp(id) { return id.split('_')[1]; }   // checkins / presence ids are date_empId, selfies date_empId_kind
     function supOf(e) { return empOk() && get(/databases/$(database)/documents/employees/$(e)).data.get('supervisor', '') == myEmp(); }
-    function ckOnlyMe() { return get(/databases/$(database)/documents/employees/$(myEmp())).data.get('checkinOnly', false) == true; }
-    function istMins() { let t = request.time + duration.value(330, 'm'); return t.hours() * 60 + t.minutes(); }
     function fieldOk() { return get(/databases/$(database)/documents/employees/$(myEmp())).data.get('fieldOk', false) == true; }
     function validStamp(p) {
       return p.keys().hasOnly(['t', 'lat', 'lng', 'acc', 'place', 'dist', 'note'])
@@ -237,9 +235,7 @@ service cloud.firestore {
             && resource.data.date == istDate()
             && !('out' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['out'])
-            && validStamp(request.resource.data.out)
-            // check-in only staff: no check-out, only the 5 PM location check (5:00–6:30 PM)
-            && (!ckOnlyMe() || (istMins() >= 1020 && istMins() < 1110 && request.resource.data.out.get('note', '') == '5 PM location check')));
+            && validStamp(request.resource.data.out));
       allow delete: if canEdit('attendance');
     }
     match /selfies/{id} {
