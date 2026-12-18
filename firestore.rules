@@ -101,7 +101,7 @@ service cloud.firestore {
     function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details', 'pr_orchids-plots', 'pr_orchids-details']; }
     function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_orchids-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_orchids-payments', 'pr_meta']; }
     function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_orchids-plots', 'pr_meta', 'pr_people']; }
-    function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
+    function plv() { return isOwner() ? 'admin' : (active() && me().role != 'kiosk' ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
     function prOk() { return plv() in ['view', 'edit', 'admin']; }
     function prEditor() { return plv() in ['edit', 'admin']; }
     function prAdmin() { return plv() == 'admin'; }

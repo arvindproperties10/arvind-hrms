@@ -243,7 +243,7 @@ async function setupKiosk(){
     const {uid, email} = await FB.createLogin(key, pw);
     await db.batch([
       ...old.docs.map(d => ({op:"update", path:"users/" + d.id, data:{active:false}})),
-      {op:"set", path:"users/" + uid, data:{uid, email, loginId:key, name:"Site Office kiosk", role:"kiosk", place:"so", active:true, createdAt:new Date().toISOString(), createdBy:ME.name || ""}},
+      {op:"set", path:"users/" + uid, data:{uid, email, loginId:key, name:"Site Office kiosk", role:"kiosk", place:"so", plotAccess:"none", noPlots:true, active:true, createdAt:new Date().toISOString(), createdBy:ME.name || ""}},
       {op:"set", path:"logins/" + key, data:{email, uid}}]);
     await FB.logout(); await FB.login(key, pw);
     if(EMBED) try{ top.location.replace(new URL("../kiosk/", location.href).href); }catch(_){}
