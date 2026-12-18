@@ -206,6 +206,7 @@ service cloud.firestore {
     // ---------- face attendance: registered faces (face fingerprints + a small photo) ----------
     match /faces/{id} {
       allow read: if isKiosk() || canEdit('attendance');
+      allow get: if empOk() && id == myEmp();   // check-in only staff: their phone checks the photo against their own registered face
       allow write: if canEdit('attendance');
     }
 

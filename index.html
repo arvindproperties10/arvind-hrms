@@ -3276,6 +3276,7 @@ const isStaffU = () => !!ME && ME.active!==false && (ME.role==="owner" || ME.rol
 const myEmp = () => (ME && ME.active!==false && ME.empId && S.emps[ME.empId]?.status!=="Exited") ? ME.empId : "";
 function perm(v){
   if(!ME || ME.active===false || ME.pending) return "none";
+  if(ckOnly()) return v==="checkin" ? "edit" : "none";   // check-in only staff: nothing but Check in
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // kiosk face registration: owner and Attendance editors
   if(v==="incentives") return isOwnerV ? "edit" : "none";
@@ -4265,6 +4266,8 @@ checkin(){
   const id = myEmp(); const e = S.emps[id] || {}; const ym = today.slice(0,7); const s = monthStats(id, ym); const L = ledger(id);
   const h = istNow().mins / 60; const hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   const first = (e.name || ME.name || "").split(" ")[0];
+  if(ckOnly()) return `<div class="hello"><div><p>${hello}</p><h1>${esc(first)}</h1></div><span class="av big">${esc(initials(e.name || ME.name))}</span></div>` + checkinCard() +
+    `<div style="text-align:center;margin:18px 0 90px"><button class="btn ghost" data-act="signout" type="button">Sign out</button></div>`;
   const recent = myRecent(id).split('<div class="dayrow').slice(1, 5).map(x => '<div class="dayrow' + x).join("");
   return `<div class="hello"><div><p>${hello}</p><h1>${esc(first)}</h1></div><span class="av big">${esc(initials(e.name || ME.name))}</span></div>` + birthdayNote() + checkinCard() +
     `<h2 class="sect-h">This month</h2><div class="sumstrip"><div><b>${s.P}</b><span>Present</span></div><div><b>${s.late}</b><span>Late${s.lateLop?` · ${s.lateLop}d cut`:""}</span></div><div><b>${s.A}</b><span>Absent</span></div><div><b>${L.balance}</b><span>Leave left</span></div></div>
@@ -4732,6 +4735,34 @@ const PLACES = [
 const placeName = id => id==="field" ? "Field" : PLACES.find(p=>p.id===id)?.name || id || "—";
 const placeLbl = s => s ? placeName(s.place) + (s.note ? " · " + s.note : "") : "";
 const fieldOk = () => !!S.emps[myEmp()]?.fieldOk;
+// "check-in only" staff (guards, labourers): the app shows only Check in, and each check-in / check-out photo must match the face HR registered
+const ckOnly = () => !!ME && ME.role==="employee" && !!myEmp() && !!S.emps[myEmp()]?.checkinOnly;
+let FA = null;
+async function faLoad(){
+  if(FA) return FA;
+  const m = await import("./kiosk/lib/face-api.esm.js"); const base = new URL("kiosk/lib/model/", location.href).href;
+  await m.tf.setBackend("webgl").catch(() => m.tf.setBackend("cpu")); await m.tf.ready();
+  await Promise.all([m.nets.tinyFaceDetector.loadFromUri(base), m.nets.faceLandmark68Net.loadFromUri(base), m.nets.faceRecognitionNet.loadFromUri(base)]);
+  return FA = m;
+}
+const b64ToF32 = s => { const bin = atob(s); const b = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Float32Array(b.buffer); };
+async function faceCheck(src){
+  let f;
+  try{ f = await db.doc("faces/"+myEmp()).get(); }catch(_){ return {ok:false, msg:"Couldn't reach the server. Check your internet connection and try again."}; }
+  if(!f.exists || !(f.data().desc||[]).length) return {ok:false, msg:"Your face isn't registered yet. Ask HR to register it (HRMS → Face attendance), then try again."};
+  let m; try{ m = await faLoad(); }catch(_){ return {ok:false, msg:"Couldn't load face recognition. Check your internet connection and try again."}; }
+  let r = null; try{ r = await m.detectSingleFace(src, new m.TinyFaceDetectorOptions({inputSize:416, scoreThreshold:0.5})).withFaceLandmarks().withFaceDescriptor(); }catch(e){ console.warn(e); }
+  if(!r) return {ok:false, msg:"No face found in the photo. Hold the phone in front of your face, in good light, and try again."};
+  const d = Math.min(...f.data().desc.map(b64ToF32).map(x => m.euclideanDistance(x, r.descriptor)));
+  return d < 0.5 ? {ok:true, d:Math.round(d*100)/100} : {ok:false, msg:"Your face didn't match the registered face. Look straight at the camera in good light and try again. If it keeps failing, ask HR to register your face again."};
+}
+async function ckVerify(src){
+  CK.faceOk = false; CK.step = "verify"; render();
+  const r = await faceCheck(src);
+  if(r.ok){ CK.faceOk = true; CK.step = "confirm"; }
+  else { CK.img = ""; CK.step = "selfie"; CK.err = r.msg; }
+  render();
+}
 const SHIFT = {start:"10:00", grace:"10:15", halfIn:"13:00", halfOut:"14:00", end:"18:00", flexFrom:"09:30", hours:8};
 // 8-hour day with a flexible start: the day counts from check-in (no earlier than 9:30, no later than 10:15),
 // so 9:30 in → 5:30 out, 10:00 → 6:00, 10:15 → 6:15. Later arrivals are late and still work till 6:15.
@@ -4838,7 +4869,7 @@ function shrinkPhoto(file, max=360){
   });
 }
 const CK = {step:"idle", pos:null, near:null, img:"", err:"", kind:"in"};
-const ckReset = () => { camStop(); CK.far=null; CK.step="idle"; CK.pos=null; CK.near=null; CK.img=""; CK.err=""; CK.kind="in"; CK.field=false; CK.note=""; CK.camErr=""; };
+const ckReset = () => { camStop(); CK.faceOk=false; CK.far=null; CK.step="idle"; CK.pos=null; CK.near=null; CK.img=""; CK.err=""; CK.kind="in"; CK.field=false; CK.note=""; CK.camErr=""; };
 // ---- selfie camera inside the page (works where the phone's "open camera" file picker doesn't) ----
 function camStop(){ try{ CK.cam?.getTracks().forEach(t => t.stop()); }catch(_){} CK.cam = null; }
 function camAttach(){ const v = document.getElementById("ck_video"); if(v && CK.cam && v.srcObject !== CK.cam){ v.srcObject = CK.cam; v.play().catch(()=>{}); } }
@@ -4857,7 +4888,11 @@ function camShot(){
   c.width = Math.round(v.videoWidth*s); c.height = Math.round(v.videoHeight*s);
   const g = c.getContext("2d"); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, c.width, c.height);   // mirror, like the preview
   let out = c.toDataURL("image/jpeg", .62); if(out.length > 120000) out = c.toDataURL("image/jpeg", .42);
-  camStop(); CK.img = out; CK.step = "confirm"; render();
+  let big = null;
+  if(ckOnly()){ const k = Math.min(1, 640/Math.max(v.videoWidth, v.videoHeight)); big = document.createElement("canvas"); big.width = Math.round(v.videoWidth*k); big.height = Math.round(v.videoHeight*k); big.getContext("2d").drawImage(v, 0, 0, big.width, big.height); }
+  camStop(); CK.img = out;
+  if(big){ ckVerify(big); return; }
+  CK.step = "confirm"; render();
 }
 document.addEventListener("visibilitychange", () => { if(document.visibilityState==="hidden" && CK.cam){ camStop(); if(CK.step==="camera"){ CK.step = "selfie"; render(); } } });
 const CAM_FALLBACK = `<label class="btn ghost ck-link ck-alt">Use the phone's camera app instead<input type="file" id="ci_selfie" accept="image/*" capture="user" hidden></label>`;
@@ -4907,11 +4942,14 @@ function locHelp(mode, kind){
 }
 async function ckPhoto(file){
   if(!file) return;
-  try{ CK.img = await shrinkPhoto(file); CK.step = "confirm"; render(); }
+  try{ CK.img = await shrinkPhoto(file);
+    if(ckOnly()){ const im = new Image(); im.src = CK.img; await im.decode(); ckVerify(im); return; }
+    CK.step = "confirm"; render(); }
   catch(_){ toast("Couldn't read that photo. Try again."); }
 }
 async function ckSave(btn){
   const id = myEmp(); if(!id) return;
+  if(ckOnly() && !CK.faceOk){ CK.step = "selfie"; CK.err = "Take a photo of your face first."; render(); return; }
   if(btn){ btn.disabled = true; btn.textContent = "Saving…"; }
   try{
     if(!CK.pos || Date.now() - CK.pos.at > 180000){ const pos = await getPos(); let n = nearestPlace(pos.lat, pos.lng); if(n.d > n.p.r && CK.field) n = {p:{id:"field", name:"Field", r:0}, d:n.d}; if(n.d > n.p.r && !CK.field){ ckReset(); CK.err = `You've moved out of range of ${n.p.name}. Go back and try again.`; render(); return; } CK.pos = pos; CK.near = n; }
@@ -4999,6 +5037,8 @@ function checkinCard(){
     body = `<div class="ck-cam"><video id="ck_video" autoplay playsinline muted></video></div>
       <button class="btn primary ck-go" data-act="cam-shot">${CAM}<span>Take photo</span></button>
       <div class="ck-row">${CAM_FALLBACK}<button class="btn ghost ck-link" data-act="ci-cancel">Cancel</button></div>`; }
+  else if(CK.step==="verify"){ top = ckState("Checking it's you","busy");
+    body = `<div class="ck-center">${CK.img ? `<img class="ck-selfie" src="${CK.img}" alt="Your photo">` : ""}<span class="spin"></span><p class="ck-msg">Matching your face…</p><p class="ck-sub">The first time takes a few seconds.</p></div>`; }
   else if(CK.step==="confirm"){ top = ckState(CK.kind==="in" ? "Ready to check in" : "Ready to check out","ok");
     body = `${CK.img ? `<div class="ck-center"><img class="ck-selfie" src="${CK.img}" alt="Your selfie"></div>` : ""}${where}
       ${CK.field ? `<div class="field ck-note-f"><label for="ck_note">Where are you?${CK.kind==="out" ? ` <span class="opt">optional</span>` : ""}</label><input id="ck_note" maxlength="100" placeholder="e.g. Client site, Yelahanka" value="${esc(CK.note||"")}"></div>` : ""}
@@ -5014,7 +5054,7 @@ function checkinCard(){
   else { top = ckState("Done for today","done");
     body = `<div class="ck-split three"><div><span>In</span><b>${tmIST(c.in.t)}</b></div><div><span>Out</span><b>${tmIST(c.out.t)}</b></div><div><span>Worked</span><b>${m2hm(Math.max(0,worked))}</b></div></div>
       <div class="ck-foot">${tag}${v.early ? `<span class="tag warn">Short hours</span>` : v.pEarly ? `<span class="tag ok">Early · permitted</span>` : ""}<span class="ck-place">${PIN}${esc(placeLbl(c.in))}</span></div>`; }
-  const askLate = v && v.late && CK.step==="idle" && !permList().some(p => p.empId===id && p.date===now.date && (p.type==="late"||p.type==="back") && p.status!=="rejected")
+  const askLate = !ckOnly() && v && v.late && CK.step==="idle" && !permList().some(p => p.empId===id && p.date===now.date && (p.type==="late"||p.type==="back") && p.status!=="rejected")
     ? `<div class="ck-row ck-perms"><button class="btn ghost ck-link ck-perm" data-mpquick="late|${now.date}">Ask late permission</button><button class="btn ghost ck-link ck-perm" data-mpquick="back|${now.date}">Came in earlier? Backdate</button></div>` : "";
   body += askLate;
   return `<div class="panel ck-card"><div class="ck-top">${top}<span class="ck-date">${parse(now.date).toLocaleDateString("en-IN",{weekday:"short", day:"numeric", month:"short"})}</span></div>${err}${note}${body}</div>`;
@@ -5829,6 +5869,7 @@ function empDrawer(id){
       ${fld("exitDate","Last working day","date")}
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_waive" ${e.incWaive?"checked":""} ${ro}> <span><b>Waive the 3-month wait for incentives</b><small>${incWaitTxt(e)}</small></span></label>
       ${isOwnerV ? `<label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_test" ${e.test?"checked":""}> <span><b>Test account</b><small>Only you (the administrator) can see this employee. Kept out of payroll, incentives, the team directory and everyone else's screens. Use it to try the app as an employee.</small></span></label>` : ""}
+      <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_conly" ${e.checkinOnly?"checked":""} ${ro}> <span><b>Check-in only app · face check-in</b><small>For guards and labourers. Their login shows only Check in / Check out, and the photo must match the face registered in Face attendance.</small></span></label>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_field" ${e.fieldOk?"checked":""} ${ro}> <span><b>Field check-in</b><small>Can check in and out from anywhere, such as client sites. Location and selfie are still recorded, and they note where they are.</small></span></label>
       <label class="ceo-flag full" style="max-width:none"><input type="checkbox" id="f_incElig" ${e.noIncentive?"":"checked"} ${NO_INCENTIVE.has(e.dept)?"disabled":""} ${ro}> <span><b>Eligible for incentives</b><small>${NO_INCENTIVE.has(e.dept)?`${esc(e.dept)} staff don't earn incentives.`:"Untick to leave this person out of the Incentives screen and exports."}</small></span></label>
     </div>
@@ -5855,7 +5896,7 @@ async function saveEmp(){
   if(!id0 && S.emps[id]) id = "emp-" + Date.now().toString(36);
   const status=v("status"); let exitDate=v("exitDate");
   if(status==="Exited" && !exitDate) exitDate = today;
-  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), bloodGroup:v("bloodGroup"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
+  const doc = {...(id0?S.emps[id0]:{}), name, code, designation:v("designation"), dept:v("dept"), reportsTo:v("reportsTo"), reportingTo:v("reportingTo"), location:v("location"), phone:v("phone"), companyPhone:v("companyPhone"), email:v("email"), joined:v("joined"), dob:v("dob"), bloodGroup:v("bloodGroup"), status, exitDate, noIncentive: !($("#f_incElig")?.checked ?? true), fieldOk: !!$("#f_field")?.checked, checkinOnly: !!$("#f_conly")?.checked, test: isOwnerV ? !!$("#f_test")?.checked : !!(id0 && S.emps[id0]?.test), incWaive: !!$("#f_waive")?.checked, updatedAt:new Date().toISOString()};
   const btn = document.querySelector('[data-act="save-emp"]'); btn.disabled = true;
   try{
     await db.collection("employees").doc(id).set(doc);
