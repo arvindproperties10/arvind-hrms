@@ -2,7 +2,7 @@
 // The app opens from the copy saved on the phone while a fresh copy is fetched from GitHub in the background
 // (bypassing GitHub's edge cache). If the fresh copy is different, the open app is told and updates itself
 // straight away when nothing is open, or shows "New version ready".
-const CACHE = "ap-hrms-v13";
+const CACHE = "ap-hrms-v14";
 const SHELL = ["./", "./fb.js", "./manifest.webmanifest", "./icons/sp26-icon-192.png", "./icons/sp26-icon-512.png", "./icons/sp26-icon-maskable-512.png", "./icons/sp26-apple-touch-icon.png"];
 const SDK = "https://www.gstatic.com/firebasejs/";
 const ROOT = new URL("./", self.registration.scope).href;
@@ -26,7 +26,7 @@ self.addEventListener("fetch", e => {
   if(r.url.startsWith(SDK)){ e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => { if(res.ok){ const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; }))); return; }
   if(u.origin !== location.origin) return;                                     // Firebase itself goes straight to the network
   if(u.pathname.includes("/plots/")) return;                                   // the Plot Register has its own worker
-  if(u.pathname.includes("/kiosk/")) return;                                   // the face attendance kiosk loads straight from the network
+  if(u.pathname.includes("/face/")) return;                                    // face registration page and face recognition models load straight from the network
   if(u.pathname.endsWith("version.json")) return;                              // version check always goes to the network
   const isPage = r.mode === "navigate" || /\/(index\.html)?$/.test(u.pathname), isFb = u.pathname.endsWith("/fb.js");
   if(isPage || isFb){

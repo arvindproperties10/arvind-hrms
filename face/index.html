@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Srigandha · Face attendance</title>
+<meta name="theme-color" content="#0b0d12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/sp26-icon-192.png">
+<script>
+// inside the HRMS (embed): follow the HRMS light / dark theme
+(function(){ if(!/[?&]embed/.test(location.search)) return; var d=document.documentElement; d.classList.add("embed");
+  function sync(){ try{ d.classList.toggle("dk", parent.document.body.classList.contains("dark")); }catch(e){} }
+  sync(); try{ new MutationObserver(sync).observe(parent.document.body, {attributes:true, attributeFilter:["class"]}); }catch(e){} })();
+</script>
+<style>
+:root{
+  --bg:#f5f5f7; --surface:#fff; --sunk:#f2f2f5; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e3e8;
+  --accent:#0071e3; --ok:#1f8a3b; --ok-soft:#e7f6ea; --warn:#b25e00; --warn-soft:#fff4e3; --bad:#d70015; --bad-soft:#fdecee;
+  --f:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--f);color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:600;font-size:16px;background:var(--sunk);color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.bad{background:var(--bad-soft);color:var(--bad)}
+.btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.5}
+input{font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;width:100%;background:#fff}
+.wrap{max-width:560px;margin:0 auto;padding:24px 18px 60px}
+.card{background:var(--surface);border-radius:18px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.05);margin-bottom:16px}
+h1{font-size:26px;margin:6px 0 4px;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 10px}
+.muted{color:var(--muted)}
+.note{font-size:14px;color:var(--muted);line-height:1.45}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:14px}
+.msg.bad{background:var(--bad-soft);color:var(--bad)} .msg.ok{background:var(--ok-soft);color:var(--ok)}
+.field{margin-bottom:12px} .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .nm{flex:1;min-width:0} .row .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .row .nm span{font-size:13px;color:var(--muted)}
+.av{width:44px;height:44px;border-radius:50%;background:var(--sunk);object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700}
+.ra{display:flex;flex-direction:column;align-items:flex-end;gap:6px} .rb{display:flex;gap:6px}
+.pill{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+
+/* enrol camera */
+.cam{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:3/4}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam .ring{position:absolute;inset:12% 16%;border:4px solid rgba(255,255,255,.6);border-radius:50%;transition:border-color .2s}
+.cam .ring.good{border-color:#34c759}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 90px);transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:16px 22px;border-radius:16px;font-size:20px;font-weight:700;z-index:9;text-align:center;max-width:90vw}
+.toast small{display:block;font-size:14px;font-weight:500;opacity:.8;margin-top:4px}
+.toast.ok{background:rgba(31,138,59,.95)} .toast.bad{background:rgba(215,0,21,.92)}
+html.embed,html.embed body{background:transparent}
+html.dk{--surface:#1c1c1e;--sunk:#2c2c2e;--ink:#f5f5f7;--muted:#98989d;--line:#38383a;--ok-soft:rgba(48,209,88,.16);--bad-soft:rgba(255,69,58,.16);--warn-soft:rgba(255,159,10,.16);color-scheme:dark}
+html.dk input{background:#2c2c2e;color:var(--ink);border-color:#3a3a3c} html.dk .card{box-shadow:none;border:1px solid rgba(255,255,255,.08)} html.embed .wrap{max-width:760px;padding:18px 18px 40px}
+.loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:16px}
+.spin{width:34px;height:34px;border:3px solid rgba(127,127,127,.3);border-top-color:currentColor;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading"><div class="spin"></div><div>Loading…</div></div></div>
+<script type="module" src="../fb.js"></script>
+<script type="module">
+// Face registration for "check-in only" staff (guards, labourers). HR / owner open this page (inside the HRMS
+// "Face attendance" section) and register each person's face: faces/{empId} holds face fingerprints and a small photo.
+// The person's own phone then checks every check-in / check-out photo against it (see faceCheck in the HRMS).
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const app = $("#app");
+const EMBED = new URLSearchParams(location.search).has("embed");   // shown inside the HRMS "Face attendance" section
+if(EMBED) document.documentElement.classList.add("embed");
+const istDate = () => new Date(Date.now() + 330*60000).toISOString().slice(0, 10);
+const istTime = iso => new Date(new Date(iso).getTime() + 330*60000).toISOString().slice(11, 16);
+const hm12 = hm => { let [h, m] = hm.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2,"0")} ${ap}`; };
+const f32ToB64 = a => { const b = new Uint8Array(new Float32Array(a).buffer); let s = ""; for(let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
+const b64ToF32 = s => { const bin = atob(s); const b = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Float32Array(b.buffer); };
+
+let FB, db, ME = null, faceapi = null;
+const fbReady = new Promise(r => { if(window.FB) r(window.FB); else addEventListener("fb-ready", () => r(window.FB), {once:true}); });
+
+async function loadFaceApi(){
+  if(faceapi) return faceapi;
+  const m = await import("./lib/face-api.esm.js");
+  const base = new URL("./lib/model/", location.href).href;
+  await m.tf.setBackend("webgl").catch(() => m.tf.setBackend("cpu")); await m.tf.ready();
+  await Promise.all([m.nets.tinyFaceDetector.loadFromUri(base), m.nets.faceLandmark68Net.loadFromUri(base), m.nets.faceRecognitionNet.loadFromUri(base)]);
+  faceapi = m; return m;
+}
+const detOpts = () => new faceapi.TinyFaceDetectorOptions({inputSize: 320, scoreThreshold: 0.55});
+// one face with its fingerprint, or null (face-api's task chain is a thenable, not a full Promise)
+async function detect(v){ try{ return (await faceapi.detectSingleFace(v, detOpts()).withFaceLandmarks().withFaceDescriptor()) || null; }catch(e){ console.warn(e); return null; } }
+async function startCam(video){
+  const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}, audio:false});
+  video.srcObject = st; video.muted = true; video.playsInline = true; await video.play(); return st;
+}
+function stopCam(st){ try{ st && st.getTracks().forEach(t => t.stop()); }catch(_){} }
+function camErr(e){
+  const n = e && e.name;
+  return n === "NotAllowedError" ? "The camera is blocked. Tap the lock icon next to the web address → Permissions → Camera → Allow, then reload."
+    : n === "NotFoundError" ? "No camera found on this phone." : "Couldn't start the camera. Close other apps using it and reload.";
+}
+
+// ---------------- sign-in ----------------
+function signInView(err = ""){
+  document.body.className = "";
+  app.innerHTML = `<div class="wrap"><div class="brand">Srigandha Properties</div><h1>Face attendance</h1>
+    <p class="note">HR and administrators: sign in with your HRMS login to register faces.</p>
+    <div class="card"><div class="field"><label for="lid">Login ID</label><input id="lid" autocomplete="username" autocapitalize="none"></div>
+    <div class="field"><label for="lpw">Password</label><input id="lpw" type="password" autocomplete="current-password"></div>
+    <button class="btn primary" id="lgo" style="width:100%">Sign in</button>${err ? `<div class="msg bad">${esc(err)}</div>` : ""}</div></div>`;
+  const go = async () => { const b = $("#lgo"); b.disabled = true; b.textContent = "Signing in…";
+    try{ await FB.login($("#lid").value, $("#lpw").value); }catch(e){ signInView("That login ID or password isn't right."); } };
+  $("#lgo").onclick = go; $("#lpw").onkeydown = e => { if(e.key === "Enter") go(); };
+}
+
+// ---------------- register faces ----------------
+let EMPS = {}, FACES = {}, unsubs = [];
+const canEnrol = () => ME && ME.active !== false && (ME.role === "owner" || (ME.role === "staff" && (ME.perms||{}).attendance === "edit"));
+function adminView(){
+  document.body.className = "";
+  unsubs.push(db.collection("employees").onSnapshot(s => { EMPS = {}; s.docs.forEach(d => EMPS[d.id] = {id:d.id, ...d.data()}); drawAdmin(); }, e => console.warn(e)));
+  unsubs.push(db.collection("faces").onSnapshot(s => { FACES = {}; s.docs.forEach(d => FACES[d.id] = d.data()); drawAdmin(); }, e => console.warn(e)));
+  drawAdmin();
+}
+let Q = "";
+function drawAdmin(){
+  if(ENROL || !canEnrol()) return;
+  const list = Object.values(EMPS).filter(e => (e.status || "Active") !== "Exited").sort((a, b) => (FACES[b.id] ? 1 : 0) - (FACES[a.id] ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
+  const q = Q.trim().toLowerCase(); const shown = q ? list.filter(e => (e.name + " " + (e.code||"") + " " + (e.designation||"")).toLowerCase().includes(q)) : list;
+  const n = list.filter(e => FACES[e.id]).length;
+  app.innerHTML = `<div class="wrap">${EMBED ? "" : `<div class="top"><div><div class="brand">Srigandha Properties</div><h1>Face attendance</h1></div><button class="btn small" id="out">Sign out</button></div>
+    <p class="note">Register the face of each guard or labourer whose employee record has “Check-in only app · face check-in” ticked. Their phone then checks every check-in photo against this face.</p>`}
+    <div class="card"><h2>Registered faces · ${n}</h2><input id="q" placeholder="Search employees" value="${esc(Q)}" style="margin-bottom:6px">
+    ${shown.map(e => `<div class="row">${FACES[e.id]?.photo ? `<img class="av" src="${FACES[e.id].photo}" alt="">` : `<div class="av">${esc((e.name||"?").slice(0,1))}</div>`}
+      <div class="nm"><b>${esc(e.name)}</b><span>${esc([e.code, e.designation].filter(Boolean).join(" · "))}</span></div>
+      <div class="ra">${FACES[e.id] ? `<span class="pill">✓ Registered</span><span class="rb"><button class="btn small" data-en="${e.id}">Redo</button><button class="btn small bad" data-rm="${e.id}">Remove</button></span>` : `<button class="btn small primary" data-en="${e.id}">Register face</button>`}</div></div>`).join("") || `<p class="note">No employees found. Add them in the HRMS (Employees → Add) first.</p>`}</div></div>`;
+  if($("#out")) $("#out").onclick = () => FB.logout();
+  const qi = $("#q"); qi.oninput = () => { Q = qi.value; drawAdmin(); const x = $("#q"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); };
+  app.querySelectorAll("[data-en]").forEach(b => b.onclick = () => enrol(EMPS[b.dataset.en]));
+  app.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => { const e = EMPS[b.dataset.rm]; if(!confirm(`Remove ${e.name}'s face? They won't be able to check in until it's registered again.`)) return;
+    try{ await db.doc("faces/" + e.id).delete(); }catch(err){ alert("Couldn't remove it. Check your internet connection."); } });
+}
+let ENROL = null;
+async function enrol(e){
+  ENROL = {e, descs:[], st:null, stop:false};
+  app.innerHTML = `<div class="wrap"><div class="top"><div><div class="brand">Register face</div><h1>${esc(e.name)}</h1></div><button class="btn small" id="cx">Cancel</button></div>
+    <div class="cam"><video id="v" playsinline muted></video><div class="ring" id="ring"></div></div>
+    <div class="bar"><i id="pb"></i></div><p class="note" id="hint">Loading face recognition… (first time takes a few seconds)</p></div>`;
+  $("#cx").onclick = endEnrol;
+  try{ await loadFaceApi(); }catch(err){ $("#hint").textContent = "Couldn't load face recognition. Check the internet connection and try again."; return; }
+  const v = $("#v"); if(!v) return;
+  try{ ENROL.st = await startCam(v); }catch(err){ $("#hint").textContent = camErr(err); return; }
+  $("#hint").innerHTML = "Ask them to look straight at the camera, then slowly turn their head a little left and right. Good light on the face helps.";
+  const NEED = 6; let photo = "", last = 0; const t0 = Date.now();
+  while(ENROL && !ENROL.stop && ENROL.descs.length < NEED){
+    const r = await detect(v);
+    if(!ENROL || ENROL.stop) return;
+    const ring = $("#ring");
+    const big = r && r.detection.box.width > v.videoWidth*0.22;
+    if(r && big && r.detection.score > 0.6){
+      ring.className = "ring good";
+      // keep samples that are a little different from each other (different angles / expressions)
+      const d = Array.from(r.descriptor);
+      // after a few seconds take any sample, so someone standing very still still finishes
+      const far = Date.now() - t0 > 6000 || ENROL.descs.every(x => faceapi.euclideanDistance(x, d) > 0.06);
+      if(far && Date.now() - last > 350){ ENROL.descs.push(d); last = Date.now(); if(!photo) photo = cropFace(v, r.detection.box); }
+      // a different person stepped in: start over
+      if(ENROL.descs.length > 1 && faceapi.euclideanDistance(ENROL.descs[0], d) > 0.62){ ENROL.descs = [d]; photo = cropFace(v, r.detection.box); }
+    } else ring.className = "ring";
+    $("#pb").style.width = (ENROL.descs.length/NEED*100) + "%";
+    if(!r) $("#hint").textContent = "No face seen — bring the face into the circle.";
+    else if(!big) $("#hint").textContent = "Come a little closer to the phone.";
+    else $("#hint").textContent = "Good — hold still, then turn the head slightly left and right.";
+    await new Promise(r => setTimeout(r, 120));
+  }
+  if(!ENROL || ENROL.stop) return;
+  stopCam(ENROL.st); $("#hint").textContent = "Saving…";
+  try{
+    await db.doc("faces/" + e.id).set({empId:e.id, name:e.name, code:e.code || "", desc:ENROL.descs.map(f32ToB64), photo, at:db.SERVER_TIME, by:ME.name || ME.uid});
+    ENROL = null; drawAdmin(); toast(`${e.name}'s face is registered`, "Their phone will now match this face at check-in", "ok");
+  }catch(err){ console.error(err); if($("#hint")) $("#hint").textContent = err && err.fb === "permission-denied" ? "The server refused this. Your login needs Attendance edit access." : "Couldn't save. Check the internet connection and try again."; }
+}
+function cropFace(v, b){
+  const pad = b.width*0.35, x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad), w = Math.min(v.videoWidth - x, b.width + pad*2), h = Math.min(v.videoHeight - y, b.height + pad*2);
+  const c = document.createElement("canvas"); c.width = 160; c.height = Math.round(160*h/w); const g = c.getContext("2d");
+  g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, x, y, w, h, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .7);
+}
+function endEnrol(){ if(ENROL){ ENROL.stop = true; stopCam(ENROL.st); } ENROL = null; drawAdmin(); }
+
+let toastT = 0;
+function toast(a, b = "", cls = ""){
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  const el = document.createElement("div"); el.className = "toast " + cls; el.innerHTML = `${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}`;
+  document.body.appendChild(el); clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 3200);
+}
+
+// ---------------- start ----------------
+(async () => {
+  FB = await fbReady; db = FB.db;
+  FB.onAuth(async user => {
+    unsubs.forEach(u => { try{ u(); }catch(_){} }); unsubs = [];
+    if(ENROL){ ENROL.stop = true; stopCam(ENROL.st); ENROL = null; }
+    if(!user){ ME = null; signInView(); return; }
+    let p = null; try{ const s = await db.doc("users/" + user.uid).get(); p = s.exists ? s.data() : null; }catch(_){}
+    ME = p ? {...p, uid:user.uid} : null;
+    if(!ME || ME.active === false){ document.body.className = ""; app.innerHTML = `<div class="wrap"><h1>Not available</h1><p class="note">This login is switched off.</p><button class="btn" id="o">Sign out</button></div>`; $("#o").onclick = () => FB.logout(); return; }
+    if(canEnrol()) return adminView();
+    document.body.className = "";
+    app.innerHTML = `<div class="wrap"><h1>No access</h1><p class="note">Registering faces needs an HRMS login with Attendance edit access. Ask the owner.</p><button class="btn" id="o">Sign out</button> <a class="btn" href="../" style="text-decoration:none;display:inline-block">Open HRMS</a></div>`;
+    $("#o").onclick = () => FB.logout();
+  });
+})();
+</script>
+</body>
+</html>

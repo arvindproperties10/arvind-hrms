@@ -3278,7 +3278,7 @@ function perm(v){
   if(!ME || ME.active===false || ME.pending) return "none";
   if(ckOnly()) return v==="checkin" ? "edit" : "none";   // check-in only staff: nothing but Check in
   if(v==="checkins") return "none";   // merged into Attendance
-  if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // kiosk face registration: owner and Attendance editors
+  if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // face registration: owner and Attendance editors
   if(v==="incentives") return isOwnerV ? "edit" : "none";
   if(v==="myinc") return "none";   // incentives show on the Pay screen and payslip instead
   if(SELF_VIEWS.includes(v)) return myEmp() ? "edit" : "none";
@@ -4740,7 +4740,7 @@ const ckOnly = () => !!ME && ME.role==="employee" && !!myEmp() && !!S.emps[myEmp
 let FA = null;
 async function faLoad(){
   if(FA) return FA;
-  const m = await import("./kiosk/lib/face-api.esm.js"); const base = new URL("kiosk/lib/model/", location.href).href;
+  const m = await import("./face/lib/face-api.esm.js"); const base = new URL("face/lib/model/", location.href).href;
   await m.tf.setBackend("webgl").catch(() => m.tf.setBackend("cpu")); await m.tf.ready();
   await Promise.all([m.nets.tinyFaceDetector.loadFromUri(base), m.nets.faceLandmark68Net.loadFromUri(base), m.nets.faceRecognitionNet.loadFromUri(base)]);
   return FA = m;
@@ -5306,8 +5306,8 @@ async function numPdf(btn){
 }
 const VIEWS = {
 faceatt(){
-  return head("Face attendance", "Site Office kiosk for guards and labourers") + `<div class="banner info"><span>Register each guard's or labourer's face here. They then check in and out by looking at the kiosk phone at the Site Office reception — no phone or login of their own. Their check-ins appear in Attendance and count in Payroll like everyone else's.</span></div>
-  <div class="fa-host" style="padding:0;overflow:hidden;border-radius:18px"><iframe id="faFrame" src="kiosk/?embed=1" allow="camera; geolocation" title="Face attendance" allowtransparency="true" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:transparent;color-scheme:normal"></iframe></div>`;
+  return head("Face attendance", "Face check-in for guards and labourers") + `<div class="banner info"><span>Register the face of each guard or labourer whose employee record has <b>Check-in only app · face check-in</b> ticked. They check in and out on their own phone, and the photo must match the face registered here. Their check-ins appear in Attendance and count in Payroll like everyone else's.</span></div>
+  <div class="fa-host" style="padding:0;overflow:hidden;border-radius:18px"><iframe id="faFrame" src="face/?embed=1" allow="camera; geolocation" title="Face attendance" allowtransparency="true" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:transparent;color-scheme:normal"></iframe></div>`;
 },
 numbers(){ return numbersView(); },
 access(){ return accessView(); },
@@ -6757,7 +6757,6 @@ route();
   connected = true; render();
   let profUnsub = null;
   const applyProfile = (uid, p) => {
-    if(p.role==="kiosk" && p.active!==false){ location.replace("kiosk/"); }
     ME = {...p, uid}; isOwnerV = p.role==="owner" && p.active!==false; myName = p.name || "";
     isAdmin = isOwnerV || perm("payroll")!=="none"; canWrite = true; myId = uid;
   };

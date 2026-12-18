@@ -45,15 +45,6 @@ service cloud.firestore {
         || near(p.lat, p.lng, 13.057363, 77.390734, 0.0018, 0.0019)); // Vistara, 150 m
     }
     // field staff (ticked by HR on their employee record) may check in / out anywhere; GPS is still recorded
-    // ---- face attendance kiosk (phone at the Site Office reception, login with role 'kiosk') ----
-    function isKiosk() { return active() && me().role == 'kiosk'; }
-    // an employee whose face HR has registered and who hasn't left
-    function kioskEmp(e) { return exists(/databases/$(database)/documents/faces/$(e))
-      && get(/databases/$(database)/documents/employees/$(e)).data.get('status', 'Active') != 'Exited'; }
-    function kioskStamp(p) {
-      return p.keys().hasOnly(['t', 'lat', 'lng', 'acc', 'place', 'dist', 'via'])
-        && p.t == request.time && p.place == 'so' && p.via in ['face', 'pick'];
-    }
     function fieldOk() { return get(/databases/$(database)/documents/employees/$(myEmp())).data.get('fieldOk', false) == true; }
     function validStamp(p) {
       return p.keys().hasOnly(['t', 'lat', 'lng', 'acc', 'place', 'dist', 'note'])
@@ -101,7 +92,7 @@ service cloud.firestore {
     function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details', 'pr_orchids-plots', 'pr_orchids-details']; }
     function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_orchids-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_orchids-payments', 'pr_meta']; }
     function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_orchids-plots', 'pr_meta', 'pr_people']; }
-    function plv() { return isOwner() ? 'admin' : (active() && me().role != 'kiosk' ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
+    function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
     function prOk() { return plv() in ['view', 'edit', 'admin']; }
     function prEditor() { return plv() in ['edit', 'admin']; }
     function prAdmin() { return plv() == 'admin'; }
@@ -205,7 +196,7 @@ service cloud.firestore {
 
     // ---------- face attendance: registered faces (face fingerprints + a small photo) ----------
     match /faces/{id} {
-      allow read: if isKiosk() || canEdit('attendance');
+      allow read: if canEdit('attendance');
       allow get: if empOk() && id == myEmp();   // check-in only staff: their phone checks the photo against their own registered face
       allow write: if canEdit('attendance');
     }
@@ -213,8 +204,6 @@ service cloud.firestore {
     // ---------- GPS check-in ----------
     match /checkins/{id} {
       allow read: if isStaff() || mine(resource.data);
-      // the kiosk may look up today's record of one person (to know whether it's a check-in or a check-out)
-      allow get: if isKiosk() && id.matches(istDate() + '_.+');
       // check in: own record, today's date, server time, inside a check-in place
       allow create: if canEdit('attendance')
         || (mine(request.resource.data)
@@ -222,26 +211,14 @@ service cloud.firestore {
             && request.resource.data.date == istDate()
             && request.resource.data.by == request.auth.uid
             && request.resource.data.keys().hasOnly(['empId', 'date', 'by', 'in'])
-            && validStamp(request.resource.data['in']))
-        // the kiosk: a registered face, today, server time, at the Site Office
-        || (isKiosk() && kioskEmp(request.resource.data.empId)
-            && id == istDate() + '_' + request.resource.data.empId
-            && request.resource.data.date == istDate()
-            && request.resource.data.by == request.auth.uid
-            && request.resource.data.keys().hasOnly(['empId', 'date', 'by', 'in'])
-            && kioskStamp(request.resource.data['in']));
+            && validStamp(request.resource.data['in']));
       // check out: once, the same day, only the 'out' part
       allow update: if canEdit('attendance')
         || (mine(resource.data)
             && resource.data.date == istDate()
             && !('out' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['out'])
-            && validStamp(request.resource.data.out))
-        || (isKiosk() && kioskEmp(resource.data.empId)
-            && resource.data.date == istDate()
-            && !('out' in resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['out'])
-            && kioskStamp(request.resource.data.out));
+            && validStamp(request.resource.data.out));
       allow delete: if canEdit('attendance');
     }
     match /selfies/{id} {
@@ -250,12 +227,6 @@ service cloud.firestore {
         && (id == istDate() + '_' + myEmp() + '_in' || id == istDate() + '_' + myEmp() + '_out')
         && request.resource.data.kind in ['in', 'out']
         && id == istDate() + '_' + myEmp() + '_' + request.resource.data.kind
-        && request.resource.data.date == istDate()
-        && request.resource.data.img is string
-        && request.resource.data.img.size() < 160000;
-      allow create: if isKiosk() && kioskEmp(request.resource.data.empId)
-        && request.resource.data.kind in ['in', 'out']
-        && id == istDate() + '_' + request.resource.data.empId + '_' + request.resource.data.kind
         && request.resource.data.date == istDate()
         && request.resource.data.img is string
         && request.resource.data.img.size() < 160000;
