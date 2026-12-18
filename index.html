@@ -3200,6 +3200,8 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 @media (max-width:600px){ .pr-row{flex-wrap:wrap} .pr-acts{width:100%;justify-content:stretch} .pr-acts .btn{flex:1} }
 
 body.ck-only .mt-burger{visibility:hidden!important;pointer-events:none} body.ck-only .rail, body.ck-only .navscrim{display:none!important}
+
+.ck-face{transition:box-shadow .2s} .ck-face.seen{box-shadow:0 0 0 5px #34c759,0 10px 30px -10px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
@@ -4832,6 +4834,37 @@ async function presenceAll(btn){
     render(); toast(`Approved ${ids.length}`); }
   catch(e){ btn.disabled = false; render(); fail(e); }
 }
+// check-in only staff: live face recognition — the camera watches, and once their registered face is recognised
+// (two frames in a row) it takes the photo itself and saves the check-in / check-out. No button to press.
+async function faceLoop(){
+  const hint = t => { CK.fhint = t; const el = document.getElementById("ck_fhint"); if(el) el.textContent = t; };
+  const ring = on => { CK.fseen = on; document.querySelector(".ck-face")?.classList.toggle("seen", on); };
+  hint("Getting ready…");
+  let descs;
+  try{ const f = await db.doc("faces/"+myEmp()).get(); descs = f.exists ? (f.data().desc||[]).map(b64ToF32) : []; }catch(_){ descs = null; }
+  if(descs===null || !descs.length){ camStop(); CK.step = "idle"; CK.err = descs===null ? "Couldn't reach the server. Check your internet connection and try again." : "Your face isn't registered yet. Ask HR to register it (HRMS → Face attendance), then try again."; render(); return; }
+  let m; try{ m = await faLoad(); }catch(_){ camStop(); CK.step = "idle"; CK.err = "Couldn't load face recognition. Check your internet connection and try again."; render(); return; }
+  const opts = new m.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:0.5}); let hits = 0, t0 = Date.now();
+  hint("Look at the camera");
+  while(CK.step==="camera" && CK.cam){
+    const v = document.getElementById("ck_video");
+    if(v && v.videoWidth){
+      let r = null; try{ r = await m.detectSingleFace(v, opts).withFaceLandmarks().withFaceDescriptor(); }catch(_){}
+      if(CK.step!=="camera" || !CK.cam) return;
+      if(r){ const d = Math.min(...descs.map(x => m.euclideanDistance(x, r.descriptor)));
+        if(d < 0.5){ hits++; ring(true); hint("Recognised — hold still"); }
+        else { hits = 0; ring(false); hint(Date.now() - t0 > 12000 ? "Face not recognised. Face the camera in good light." : "Look straight at the camera"); }
+        if(hits >= 2){
+          const s2 = Math.min(1, 360/Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+          c.width = Math.round(v.videoWidth*s2); c.height = Math.round(v.videoHeight*s2); const g = c.getContext("2d"); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, c.width, c.height);
+          let out = c.toDataURL("image/jpeg", .62); if(out.length > 120000) out = c.toDataURL("image/jpeg", .42);
+          camStop(); CK.img = out; CK.faceOk = true; CK.step = "verify"; CK.fhint = ""; CK.fseen = false; render(); ckSave(null); return;
+        }
+      } else { hits = 0; ring(false); hint("No face seen — look at the camera"); }
+    }
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
 async function ckVerify(src){
   CK.faceOk = false; CK.step = "verify"; render();
   const r = await faceCheck(src);
@@ -4952,7 +4985,7 @@ function shrinkPhoto(file, max=360){
   });
 }
 const CK = {step:"idle", pos:null, near:null, img:"", err:"", kind:"in"};
-const ckReset = () => { camStop(); CK.faceOk=false; CK.far=null; CK.step="idle"; CK.pos=null; CK.near=null; CK.img=""; CK.err=""; CK.kind="in"; CK.field=false; CK.note=""; CK.camErr=""; };
+const ckReset = () => { camStop(); CK.faceOk=false; CK.fhint=""; CK.fseen=false; CK.far=null; CK.step="idle"; CK.pos=null; CK.near=null; CK.img=""; CK.err=""; CK.kind="in"; CK.field=false; CK.note=""; CK.camErr=""; };
 // ---- selfie camera inside the page (works where the phone's "open camera" file picker doesn't) ----
 function camStop(){ try{ CK.cam?.getTracks().forEach(t => t.stop()); }catch(_){} CK.cam = null; }
 function camAttach(){ const v = document.getElementById("ck_video"); if(v && CK.cam && v.srcObject !== CK.cam){ v.srcObject = CK.cam; v.play().catch(()=>{}); } }
@@ -4962,7 +4995,7 @@ async function camOpen(){
   try{
     camStop();
     CK.cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:720}, height:{ideal:720}}, audio:false});
-    CK.step = "camera"; render(); setTimeout(camAttach, 30);
+    CK.step = "camera"; render(); setTimeout(camAttach, 30); if(ckOnly()) setTimeout(faceLoop, 60);
   }catch(e){ camStop(); CK.camErr = e && (e.name==="NotAllowedError" || e.name==="SecurityError") ? "blocked" : e && e.name==="NotFoundError" ? "nocam" : "failed"; CK.step = "selfie"; render(); }
 }
 function camShot(){
@@ -5119,12 +5152,16 @@ function checkinCard(){
     body = `${where}<div class="ck-center"><div class="ck-ic big">${CAM}</div><p class="ck-msg">Take a quick selfie</p><p class="ck-sub">It confirms it's really you checking ${CK.kind==="in" ? "in" : "out"}.</p></div>
       ${camErrHtml()}<button class="btn primary ck-go" data-act="cam-open">${CAM}<span>${CK.camErr ? "Try the camera again" : "Open camera"}</span></button>
       ${CAM_FALLBACK}<button class="btn ghost ck-link" data-act="ci-cancel">Cancel</button>`; }
+  else if(CK.step==="camera" && ckOnly()){ top = ckState(CK.kind==="in" ? "Checking in" : "Checking out","busy");
+    body = `<div class="ck-cam ck-face ${CK.fseen ? "seen" : ""}"><video id="ck_video" autoplay playsinline muted></video></div>
+      <p class="ck-msg" id="ck_fhint" style="text-align:center">${esc(CK.fhint || "Look at the camera")}</p>
+      <button class="btn ghost ck-link" data-act="ci-cancel">Cancel</button>`; }
   else if(CK.step==="camera"){ top = ckState("Take a selfie","ok");
     body = `<div class="ck-cam"><video id="ck_video" autoplay playsinline muted></video></div>
       <button class="btn primary ck-go" data-act="cam-shot">${CAM}<span>Take photo</span></button>
       <div class="ck-row">${CAM_FALLBACK}<button class="btn ghost ck-link" data-act="ci-cancel">Cancel</button></div>`; }
   else if(CK.step==="verify"){ top = ckState("Checking it's you","busy");
-    body = `<div class="ck-center">${CK.img ? `<img class="ck-selfie" src="${CK.img}" alt="Your photo">` : ""}<span class="spin"></span><p class="ck-msg">Matching your face…</p><p class="ck-sub">The first time takes a few seconds.</p></div>`; }
+    body = `<div class="ck-center">${CK.img ? `<img class="ck-selfie" src="${CK.img}" alt="Your photo">` : ""}<span class="spin"></span><p class="ck-msg">${CK.faceOk ? "Saving…" : "Matching your face…"}</p><p class="ck-sub">${CK.faceOk ? "" : "The first time takes a few seconds."}</p></div>`; }
   else if(CK.step==="confirm"){ top = ckState(CK.kind==="in" ? "Ready to check in" : "Ready to check out","ok");
     body = `${CK.img ? `<div class="ck-center"><img class="ck-selfie" src="${CK.img}" alt="Your selfie"></div>` : ""}${where}
       ${CK.field ? `<div class="field ck-note-f"><label for="ck_note">Where are you?${CK.kind==="out" ? ` <span class="opt">optional</span>` : ""}</label><input id="ck_note" maxlength="100" placeholder="e.g. Client site, Yelahanka" value="${esc(CK.note||"")}"></div>` : ""}
