@@ -4752,8 +4752,10 @@ const PLACES = [
   {id:"so",   name:"Site Office", lat:13.050315, lng:77.393156, r:150},
   {id:"home", name:"Home Office", lat:12.979020, lng:77.504793, r:50},
   {id:"vruksha", name:"Vruksha", lat:13.107688, lng:77.404609, r:150},
-  {id:"vistara", name:"Vistara", lat:13.057363, lng:77.390734, r:150}
+  {id:"vistara", name:"Vistara", lat:13.057363, lng:77.390734, r:150},
+  {id:"lv2", name:"Lakeview Phase 2", lat:13.053132, lng:77.388649, r:250}
 ];
+const PLACE_LIST = () => PLACES.map(p => p.name).join(", ");
 const placeName = id => id==="field" ? "Field" : PLACES.find(p=>p.id===id)?.name || id || "—";
 const placeLbl = s => s ? placeName(s.place) + (s.note ? " · " + s.note : "") : "";
 const fieldOk = () => !!S.emps[myEmp()]?.fieldOk;
@@ -4835,7 +4837,7 @@ async function lcCheck(){
   CK.kind = "out"; CK.err = ""; CK.acc = 0; CK.step = "locating"; render();
   try{
     const pos = await getPos(); const n = nearestPlace(pos.lat, pos.lng);
-    if(n.d > n.p.r){ CK.step = "idle"; CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. Check out at an office location (Head Office, Site Office, Home Office, Vruksha or Vistara).`; render(); return; }
+    if(n.d > n.p.r){ CK.step = "idle"; CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. Check out at an office location (${PLACE_LIST()}).`; render(); return; }
     await db.collection("checkins").doc(`${now.date}_${id}`).update({out:{t:db.SERVER_TIME, lat:+pos.lat.toFixed(6), lng:+pos.lng.toFixed(6), acc:Math.round(pos.acc), place:n.p.id, dist:Math.round(n.d)}});
     ckReset(); render(); toast(`Checked out at ${n.p.name}`);
   }catch(e){ CK.step = "idle"; CK.err = e && e.msg ? e.msg : e && e.fb==="permission-denied" ? "The server refused the check-out. Make sure your phone's date and time are set to automatic." : "Couldn't save. Check your internet connection and try again."; render();
@@ -4995,7 +4997,7 @@ async function ckLocate(kind){
     if(n.d > n.p.r && fieldOk()){ n = {p:{id:"field", name:"Field", r:0}, d:n.d}; CK.field = true; }
     if(n.d > n.p.r && !CK.field){
       CK.step = "idle"; CK.far = {lat:pos.lat, lng:pos.lng, acc:pos.acc, p:n.p, d:n.d};
-      CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. You can check ${kind} only within ${n.p.r} m of ${n.p.name} or at another check-in place (Head Office, Site Office, Home Office, Vruksha, Vistara).` + (pos.acc > 800 ? ` Your phone is only sharing an approximate location (±${(pos.acc/1000).toFixed(1)} km). Turn on precise location: phone Settings → Location → App permissions → Chrome (or this app) → switch on "Use precise location". Also switch on Settings → Location → Location services → Google Location Accuracy, then try again.` : pos.acc > 100 ? ` Your phone's location is rough right now (±${Math.round(pos.acc)} m), so moving near a window or stepping outside for a moment may help.` : "");
+      CK.err = `You're about ${n.d>=1000 ? (n.d/1000).toFixed(1)+" km" : Math.round(n.d)+" m"} from ${n.p.name}. You can check ${kind} only within ${n.p.r} m of ${n.p.name} or at another check-in place (${PLACE_LIST()}).` + (pos.acc > 800 ? ` Your phone is only sharing an approximate location (±${(pos.acc/1000).toFixed(1)} km). Turn on precise location: phone Settings → Location → App permissions → Chrome (or this app) → switch on "Use precise location". Also switch on Settings → Location → Location services → Google Location Accuracy, then try again.` : pos.acc > 100 ? ` Your phone's location is rough right now (±${Math.round(pos.acc)} m), so moving near a window or stepping outside for a moment may help.` : "");
       render(); return;
     }
     CK.pos = pos; CK.near = n; CK.step = "selfie"; render(); if(ckOnly()) camOpen();   // check-in only staff: the camera opens by itself
