@@ -3282,7 +3282,7 @@ const monthName = ym => { const [y,m]=ym.split("-").map(Number); return new Date
 let db = null, userCap = null, downloads = null;
 let isAdmin = false, canWrite = false, connected = false, loaded = {emp:false}, myId = "";
 // ---- sign-in & per-section access (Firebase logins; the server rules enforce the same limits) ----
-const SECTIONS = [["dashboard","Overview"],["employees","Employees"],["attendance","Attendance"],["leave","Leave"],["payroll","Payroll"]];   // Incentives is administrator-only, so it is not offered to HR logins
+const SECTIONS = [["dashboard","Overview"],["employees","Employees"],["attendance","Attendance"],["leave","Leave"],["payroll","Payroll"],["incentives","Incentives"]];   // Incentives is administrator-only, so it is not offered to HR logins
 const LEVELS = [["none","No access"],["view","View only"],["edit","Can edit"]];
 // Manager: sees everyone (overview, employees, attendance and check-ins, leave) and approves leave and permissions; no payroll or incentives
 const MANAGER_PERMS = {dashboard:"view", employees:"view", attendance:"view", leave:"view", payroll:"none"};
@@ -3296,7 +3296,7 @@ function perm(v){
   if(v==="presence") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit") || (myEmp() && Object.keys(SUP.team).length)) ? "edit" : "none";   // daily presence approval for check-in only staff
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // face registration: owner and Attendance editors
-  if(v==="incentives") return isOwnerV ? "edit" : "none";
+  if(v==="incentives") return isOwnerV ? "edit" : (isStaffU() && ["view","edit"].includes(ME.perms?.incentives) ? ME.perms.incentives : "none");   // administrators, and logins given Incentives access
   if(v==="myinc") return "none";   // incentives show on the Pay screen and payslip instead
   if(SELF_VIEWS.includes(v)) return myEmp() ? "edit" : "none";
   if(v==="selftest") return "edit";
