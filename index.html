@@ -5630,16 +5630,17 @@ async function loadPRReg(ym, force){
   PRREG[ym] = {...(c||{}), st: c?.rows ? "ok" : "loading"};
   try{
     const [y,m] = ym.split("-").map(Number), from = `${ym}-01`, to = `${ym}-${pad(new Date(y,m,0).getDate())}`, rows = [];
+    let denied = false;   // a login that can't read the Plot Register's buyer details must never overwrite the sq ft figures
     for(const [proj, pc, dc] of PR_PROJ){
       const q = await db.collection(pc).where("dates.Registered", ">=", from).where("dates.Registered", "<=", to).get();
       for(const d of q.docs){
         const p = d.data(); if(p.status!=="Registered") continue;
-        let det = {}; try{ const x = await db.collection(dc).doc(d.id).get(); det = x.exists ? x.data() : {}; }catch(_){}
+        let det = {}; try{ const x = await db.collection(dc).doc(d.id).get(); det = x.exists ? x.data() : {}; }catch(e){ if((e?.fb||e?.code||"").includes("permission")) denied = true; }
         rows.push({proj, plot:String(p.plot ?? d.id), size:p.size||"", sqft:+p.area||0, buyer:p.buyer||"", date:p.dates.Registered, tl:det.tl||"", exec:det.exec||"", tele:det.tele||""});
       }
     }
     rows.sort((a,b) => a.date.localeCompare(b.date) || a.proj.localeCompare(b.proj) || (+a.plot||0)-(+b.plot||0));
-    PRREG[ym] = {st:"ok", rows, at:Date.now()};
+    PRREG[ym] = denied ? {st:"err", err:"permission-denied", at:Date.now()} : {st:"ok", rows, at:Date.now()};
   }catch(e){ PRREG[ym] = {...(PRREG[ym]||{}), st: PRREG[ym]?.rows ? "ok" : "err", err:e?.code||"", at:Date.now()}; }
   syncPRSqft(ym); render(); refreshSqBreak();
 }

@@ -103,7 +103,8 @@ service cloud.firestore {
     function prEditor() { return plv() in ['edit', 'admin']; }
     function prAdmin() { return plv() == 'admin'; }
     match /{col}/{id} {
-      allow read: if (prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups');
+      allow read: if (prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups')
+        || (canRead('incentives') && col in prEdit());   // Incentives: the month's registered plots and who sold them (sq ft credit)
       allow write: if (prEditor() && col in prEdit()) || (prAdmin() && (col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
     }
 
