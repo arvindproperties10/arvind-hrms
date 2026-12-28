@@ -134,7 +134,7 @@ if (now.mins >= 9 * 60 && now.mins < 23 * 60) {
     const y = ci[`${yday}_${id}`];
     if (y?.in?.t && !y.out && !permsY.some(p => p.empId === id && p.type === "out" && p.status !== "rejected")) {
       const k = `nco_${yday}_${id}`;
-      if (!was(k)) { queue(us, "No check-out yesterday", `You didn't check out on ${yday}, so it counts as a half day. Ask for a forgot check-out within 2 days.`, k, APP_URL + "#myleave"); mark(k); }
+      if (!was(k)) { queue(us, "No check-out yesterday", `You didn't check out on ${yday}, so it counts as a half day. Ask for a forgot check-out within 7 days.`, k, APP_URL + "#myleave"); mark(k); }
     }
   }
 }

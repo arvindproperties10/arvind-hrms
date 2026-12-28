@@ -195,7 +195,7 @@ service cloud.firestore {
         && (canEdit('leave')
             || (canEdit('attendance') && request.resource.data.type == 'forgive')   // administrators forgiving a late mark
             || (mine(request.resource.data) && request.resource.data.status == 'pending' && request.resource.data.type != 'forgive'
-                && request.resource.data.date >= istDateAgo(2)));   // a past day can be asked about for up to 2 days afterwards
+                && request.resource.data.date >= istDateAgo(7)));   // a past day can be asked about for up to 7 days afterwards
       allow update: if (canEdit('leave') && validPerm(request.resource.data))
         || (isStaff() && me().get('approveLeave', false) == true
             && request.resource.data.status in ['approved', 'rejected']

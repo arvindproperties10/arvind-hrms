@@ -25,8 +25,8 @@ const people = { emp: "e1", empPlots: "e2", empOld: "e3", staff: "e4" };
 const kinds = { "forgot check-out": { type: "out" }, "forgot check-in": { type: "in", time: "10:00", place: "so" }, "backdate": { type: "back", time: "09:30", date: T, actual: "10:20" }, "late": { type: "late", time: "11:00", date: T }, "early leave": { type: "early", time: "16:30", date: T } };
 for (const [k, o] of Object.entries(kinds)) test(`every login can ask for: ${k}`, async () => { for (const [u, e] of Object.entries(people)) await assertSucceeds(send(u, perm(o, e))); });
 test("requests for the wrong day, person or time are refused", async () => {
-  await assertSucceeds(send("emp", perm({ date: day(2) })));
-  for (const o of [{ date: day(3) }, { date: T }, { empId: "e2" }, { status: "approved" }, { type: "forgive" }, { reason: "" }, { time: "09:00" }]) await assertFails(send("emp", perm(o)));
+  await assertSucceeds(send("emp", perm({ date: day(7) })));
+  for (const o of [{ date: day(8) }, { date: T }, { empId: "e2" }, { status: "approved" }, { type: "forgive" }, { reason: "" }, { time: "09:00" }]) await assertFails(send("emp", perm(o)));
 });
 test("requests can be withdrawn, approved and added by HR", async () => {
   await seed(async f => { for (const k of ["a", "b", "c"]) await setDoc(doc(f, "perms/" + k), perm()); });

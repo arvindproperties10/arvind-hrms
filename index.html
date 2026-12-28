@@ -4312,7 +4312,7 @@ myatt(){
     `<div class="sumstrip"><div><b>${s.P}</b><span>Present</span></div><div><b>${s.HD}</b><span>Half day</span></div><div><b>${s.A}</b><span>Absent</span></div><div><b>${s.late}</b><span>Late</span></div></div>
     ${s.late ? `<p class="hint">${s.late} late or short-hours day${s.late===1?"":"s"} this month${s.lateLop ? ` · ${s.lateLop} day's pay deducted` : ` · ${3 - s.late % 3} more = half day's pay cut`}</p>` : ""}
     <div class="panel daypanel"><div class="days">${rows.join("") || `<p class="empty">Nothing for this month yet.</p>`}</div></div>
-    <p class="hint">8-hour day: start between 9:30 and 10:15 and check out 8 hours later (9:30 → 5:30, 10:15 → 6:15) · late after 10:15 AM · half day if in after 1 PM, out before 2 PM, or no check-out (ask for a forgot check-out permission within 2 days)</p>`;
+    <p class="hint">8-hour day: start between 9:30 and 10:15 and check out 8 hours later (9:30 → 5:30, 10:15 → 6:15) · late after 10:15 AM · half day if in after 1 PM, out before 2 PM, or no check-out (ask for a forgot check-out permission within 7 days)</p>`;
 },
 myleave(){
   const id = myEmp(); const L = ledger(id);
@@ -4524,21 +4524,21 @@ function statusPill(st){ return st==="P"?`<span class="pill ok">Present</span>`:
 
 // ---------- permissions: late arrival, early leave, forgot check-in / check-out ----------
 // Late and early permissions are capped at 2 hours (arrive by 12:00, leave from 16:00).
-// Requests about a past day (forgot, backdate, late/early) can be made up to 2 days afterwards.
+// Requests about a past day (forgot, backdate, late/early) can be made up to 7 days afterwards.
 const PERM_TYPES = {late:"Late arrival", early:"Early leave", in:"Forgot check-in", out:"Forgot check-out", back:"Backdate check-in"};
 const PERM_ORDER = {in:0, back:1, out:2, late:3, early:4, forgive:5};
 const BACK_MAX = 120;   // a check-in can be moved earlier by at most 2 hours
 const PERM_WIN = {
   late:  {min:"10:16", max:"12:00", label:"I'll arrive by", hint:"Up to 2 hours late — arrive by 12:00 PM at the latest."},
   early: {min:"15:30", max:"18:14", label:"I'll leave at", hint:"Up to 2 hours before your 8 hours are done — and no earlier than 3:30 PM."},
-  in:    {min:"07:00", max:"20:00", label:"I actually came in at", hint:"For a day in the last 2 days when you came to work but didn't check in."},
-  out:   {min:"10:00", max:"23:59", label:"I actually left at", hint:"For a day in the last 2 days when you checked in but didn't check out."},
+  in:    {min:"07:00", max:"20:00", label:"I actually came in at", hint:"For a day in the last 7 days when you came to work but didn't check in."},
+  out:   {min:"10:00", max:"23:59", label:"I actually left at", hint:"For a day in the last 7 days when you checked in but didn't check out."},
   back:  {min:"07:00", max:"20:00", label:"I actually came in at", hint:"You were at work earlier but checked in late. Move your check-in back by up to 2 hours."}
 };
 const m2t = m => `${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
 // the real check-in time on a day, and the earliest time it can be backdated to
 function backWin(id, d){ const raw = S.ci[`${d}_${id}`]; if(!raw?.in?.t) return null; const a = istParts(raw.in.t).mins; return {actual:m2t(a), min:m2t(Math.max(hm2m("07:00"), a - BACK_MAX)), max:m2t(Math.max(hm2m("07:00"), a - 1))}; }
-const PERM_BACK_DAYS = 2, PERM_AHEAD_DAYS = 30;   // a past day can be asked about for up to 2 days afterwards
+const PERM_BACK_DAYS = 7, PERM_AHEAD_DAYS = 30;   // a past day can be asked about for up to 7 days afterwards
 const addDays = (d, n) => { const x = parse(d); x.setDate(x.getDate() + n); return iso(x); };
 const istTs = (d, hm) => new Date(`${d}T${hm}:00+05:30`);
 const hm12 = hm => { if(!hm) return ""; const [h, m] = hm.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -4611,7 +4611,7 @@ function permForm(){
       <div class="field"><label for="mp_time">${w.label}</label><input type="time" id="mp_time" min="${w.min}" max="${w.max}" step="300" value="${tv}"></div></div>
     ${t==="in" ? `<div class="field"><label for="mp_place">Where</label><select id="mp_place">${PLACES.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></div>` : ""}
     <div class="field"><label for="mp_reason">Reason</label><textarea id="mp_reason" rows="2" placeholder="${t==="late" ? "e.g. Client meeting on the way" : t==="early" ? "e.g. Doctor's appointment" : t==="back" ? "e.g. Was at the site office, GPS wasn't working" : "e.g. Phone battery was dead"}"></textarea></div>
-    <button class="btn primary ck-go" data-act="mp-send">Send request</button><p class="ck-sub">Requests for a past day must be sent within 2 days. Your approver sees it straight away. An approved late or early permission doesn't count as a late mark.</p></div>`;
+    <button class="btn primary ck-go" data-act="mp-send">Send request</button><p class="ck-sub">Requests for a past day must be sent within 7 days. Your approver sees it straight away. An approved late or early permission doesn't count as a late mark.</p></div>`;
 }
 // Leave section starts fresh every month: requests and monthly figures show from the 1st of the month (balances carry forward).
 // Viewing the current month shows this month and anything booked ahead; an earlier month shows just that month.
@@ -4629,7 +4629,7 @@ async function permSend(btn){
   const date = $("#mp_date").value, time = $("#mp_time").value, reason = $("#mp_reason").value.trim(), place = $("#mp_place")?.value || "";
   const forgot = t==="in" || t==="out";
   const dMin = addDays(today, -PERM_BACK_DAYS), dMax = forgot ? addDays(today, -1) : t==="back" ? today : addDays(today, PERM_AHEAD_DAYS);
-  if(!date || date < dMin || date > dMax){ toast(forgot ? "Past days can be asked about for up to 2 days afterwards (not today)." : t==="back" ? "Choose today or one of the last 2 days." : "Choose a date from 2 days ago up to a month ahead."); return; }
+  if(!date || date < dMin || date > dMax){ toast(forgot ? "Past days can be asked about for up to 7 days afterwards (not today)." : t==="back" ? "Choose today or one of the last 7 days." : "Choose a date from 7 days ago up to a month ahead."); return; }
   let bw = null;
   if(t==="back"){ bw = backWin(id, date); if(!bw){ toast("There's no check-in that day. Choose Forgot check-in instead."); return; }
     if(!time || time >= bw.actual){ toast(`Choose a time before your check-in at ${hm12(bw.actual)}.`); return; }
