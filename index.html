@@ -3202,6 +3202,9 @@ body.in-hub .rail-rim,body.in-hub .navpull{display:none!important}
 body.ck-only .mt-burger{visibility:hidden!important;pointer-events:none} body.ck-only .rail, body.ck-only .navscrim{display:none!important}
 
 .ck-face{transition:box-shadow .2s} .ck-face.seen{box-shadow:0 0 0 5px #34c759,0 10px 30px -10px rgba(0,0,0,.4)}
+
+/* the side menu's frame line follows its full content, so it never cuts across the menu when it scrolls */
+html.lg body .rail::after{bottom:auto!important;height:var(--rail-h,100%)!important}
 </style>
 </head>
 <body>
@@ -3810,7 +3813,7 @@ function draw(){
   const keepY = sameView ? {win:window.scrollY, main:main.scrollTop, inner:[...main.querySelectorAll(".scrollbox,.tablewrap,.slide,.days,.daypanel")].map(el => [el.scrollTop, el.scrollLeft])} : null;
   if(!(view==="faceatt" && sameView && main.querySelector("#faFrame"))) main.innerHTML = banners() + (VIEWS[view] || VIEWS.dashboard)(); main.dataset.view = view; { const pm = document.getElementById("pushMenu"); if(pm) pm.innerHTML = ME ? pushMenu() : ""; }
   if(!canEditView(view)){ const hd = main.querySelector(".head"); if(hd) hd.insertAdjacentHTML("afterend", `<div class="banner info"><span><span class="pill mute">View only</span>&nbsp; You can look at this section but not change it.</span></div>`); }
-  lockRO(main, view); enhanceNumbers(main); enhanceDates(main); enhanceSort(main); camAttach();
+  lockRO(main, view); enhanceNumbers(main); enhanceDates(main); enhanceSort(main); camAttach(); requestAnimationFrame(railFit);
   main.classList.toggle("fit", !!main.querySelector(":scope > .fill") && !matchMedia("(max-width:760px)").matches);
   refreshIncModal(); UI.incDir = ""; if(flash) setTimeout(()=>{ flash=""; }, 0);
   dbFloatSync();
@@ -4988,6 +4991,8 @@ const CK = {step:"idle", pos:null, near:null, img:"", err:"", kind:"in"};
 const ckReset = () => { camStop(); CK.faceOk=false; CK.fhint=""; CK.fseen=false; CK.far=null; CK.step="idle"; CK.pos=null; CK.near=null; CK.img=""; CK.err=""; CK.kind="in"; CK.field=false; CK.note=""; CK.camErr=""; };
 // ---- selfie camera inside the page (works where the phone's "open camera" file picker doesn't) ----
 function camStop(){ try{ CK.cam?.getTracks().forEach(t => t.stop()); }catch(_){} CK.cam = null; }
+function railFit(){ const r = document.querySelector(".rail"); if(!r) return; const h = r.scrollHeight; if(r.dataset.h != h){ r.dataset.h = h; r.style.setProperty("--rail-h", h + "px"); } }
+addEventListener("resize", () => requestAnimationFrame(railFit));
 function camAttach(){ const v = document.getElementById("ck_video"); if(v && CK.cam && v.srcObject !== CK.cam){ v.srcObject = CK.cam; v.play().catch(()=>{}); } }
 async function camOpen(){
   CK.camErr = "";
