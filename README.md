@@ -44,5 +44,7 @@ The server (Firestore rules) enforces these limits, not just the screens.
 - `firestore.rules` – server-side security rules (paste into the Firebase console)
 - `plots/` – the Plot Register
 - `tests/` – checks for the security rules; run them before publishing `firestore.rules`
+- `HANDOVER.md` – how to pass this project to another person, laptop or Claude account
+- `CLAUDE.md` – notes any Claude account reads first
 - `GO-LIVE.md` – steps for publishing the safety fixes
 - `manifest.webmanifest`, `sw.js`, `icons/` – install-as-app files
