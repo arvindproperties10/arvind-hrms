@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><script>window.FB_OPTS={cache:false};addEventListener("fb-ready",function(){performance.mark("pr-fb-ready")});try{if(localStorage.getItem("pr-clear")){localStorage.removeItem("pr-clear");indexedDB.deleteDatabase("firestore/[DEFAULT]/arvind-hrms/main")}}catch(e){}</script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
-<link rel="modulepreload" href="../fb.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
+<link rel="modulepreload" href="../fb.js?v=20261228"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <title>Srigandha · Plot Register</title>
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#0c2054">
@@ -1224,7 +1224,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 <div class="toast" id="toast" hidden></div>
 <div class="undobar" id="undoBar" hidden role="status" aria-live="polite"><span id="undoTxt"></span><button type="button" id="undoBtn">Undo <span id="undoSec">60</span>s</button><i class="undoprog" id="undoProg"></i></div>
 
-<script type="module" src="../fb.js"></script>
+<script type="module" src="../fb.js?v=20261228"></script>
 <script>
 /* ---- Plot Register app: connects the register to the Srigandha Firebase (same logins as the HRMS) ----
    The register was written for Claude's built-in tools (claude.use("db" | "user" | "downloads"));
@@ -1233,7 +1233,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
   const fbReady = new Promise(r => { if(window.FB) r(window.FB); else addEventListener("fb-ready", () => r(window.FB), {once:true}); });
   let ME = null, UID = null, authResolve, wasIn = false;
   // access level set by an administrator in the HRMS (Access control): none · view · edit · admin
-  const lvOf = m => !m || m.active === false || m.pending ? "none" : m.role === "owner" ? (["view","edit"].includes(m.plotAccess) ? m.plotAccess : "admin") : (m.plotAccess || (m.noPlots ? "none" : "edit"));
+  const lvOf = m => !m || m.active === false || m.pending ? "none" : m.role === "owner" ? (["view","edit"].includes(m.plotAccess) ? m.plotAccess : "admin") : (m.plotAccess || "none");
   const LV = (m) => lvOf(m === undefined ? ME : m); const authed = new Promise(r => authResolve = r); authed.then(() => performance.mark("pr-authed"));
   window.PR = {me: () => ME, uid: () => UID, fb: fbReady};
   const pfx = p => { const s = String(p).split("/").filter(Boolean); s[0] = "pr_" + s[0]; return s.join("/"); };
@@ -1270,7 +1270,10 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
     collection: p => { const path = pfx(p), c = db.collection(path);
       return Object.assign({}, c, {onSnapshot: (cb, err) => live(path, c)(cb, err), doc: id => { const r = c.doc(id); return wrapDocRef(path, r.id, r); }}); },
     doc: p => { const full = pfx(p), [cp, id] = splitPath(full); return wrapDocRef(cp, id, db.doc(full)); },
-    batch: ops => db.batch(ops.map(o => { const path = pfx(o.path); if(o.op === "delete"){ const [cp, id] = splitPath(path); forget(cp, id); return {...o, path}; } return {...o, path, data: stamp(o.data)}; })) });
+    batch: ops => db.batch(ops.map(o => { const path = pfx(o.path); if(o.op === "delete"){ const [cp, id] = splitPath(path); forget(cp, id); return {...o, path}; } return {...o, path, data: stamp(o.data)}; })),
+    // all-or-nothing save with a check that nobody else changed the plot meanwhile (see fb.js); log entries aren't stamped
+    commit: (checks, ops) => db.commit(checks.map(c => ({...c, path: pfx(c.path)})), ops.map(o => ({...o, path: pfx(o.path), data: o.path.startsWith("log/") ? o.data : stamp(o.data)}))),
+    SERVER_TIME: db.SERVER_TIME });
   // start downloading a project the moment a finger touches its button (before the tap completes)
   window.PR.prefetch = async (cols) => { try{ const FB = await fbReady; await authed; const w = wrapDb(FB.db); cols.forEach(c => { const off = w.collection(c).onSnapshot(() => {}, () => {}); setTimeout(off, 0); }); }catch(_){} };
   window.PR.db = async () => wrapDb((await fbReady).db);
@@ -1356,7 +1359,7 @@ button.hold[disabled]{opacity:.45;cursor:not-allowed}
 })();
 </script>
 
-<script src="app.js?v=88114e1771"></script>
+<script src="app.js?v=20261228a"></script>
 
 <script>
 /* ---- administrator: bring in the "Download all data" file from the old Claude register ---- */

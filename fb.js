@@ -8,7 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc,
-  onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, Timestamp,
+  onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, runTransaction, Timestamp,
   persistentLocalCache, persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -110,6 +110,18 @@ const db = {
       await b.commit().catch(e => { throw mapErr(e); });
     }
   },
+  // All-or-nothing save that first checks nobody else changed the records meanwhile.
+  // checks = [{path, same:{field:value}}]; throws {code:"conflict"} (and saves nothing) if any field is different now.
+  commit: (checks, ops) => runTransaction(fs, async tx => {
+    for (const c of checks) {
+      const s = await tx.get(doc(fs, ...split(c.path))), cur = s.exists() ? conv(s.data()) : {};
+      for (const [k, v] of Object.entries(c.same)) if ((cur[k] ?? "") !== (v ?? "")) throw { code: "conflict" };
+    }
+    for (const o of ops) {
+      const r = doc(fs, ...split(o.path));
+      if (o.op === "set") tx.set(r, prep(o.data)); else if (o.op === "update") tx.update(r, flat(o.data)); else tx.delete(r);
+    }
+  }).catch(e => { throw e && e.code === "conflict" ? e : mapErr(e); }),
   SERVER_TIME: SENTINEL
 };
 

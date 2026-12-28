@@ -42,4 +42,7 @@ The server (Firestore rules) enforces these limits, not just the screens.
 - `index.html` – the whole app (screens, rules for attendance, payroll and incentives)
 - `fb.js` – Firebase connection and login helpers
 - `firestore.rules` – server-side security rules (paste into the Firebase console)
+- `plots/` – the Plot Register
+- `tests/` – checks for the security rules; run them before publishing `firestore.rules`
+- `GO-LIVE.md` – steps for publishing the safety fixes
 - `manifest.webmanifest`, `sw.js`, `icons/` – install-as-app files

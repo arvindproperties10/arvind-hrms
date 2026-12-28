@@ -282,8 +282,8 @@ async function histDeleteClick(btn){
   else if(btn.id==="delAllHist"){p=plots.find(x=>x.plot===state.sel);if(!p)return;if(!arm(btn,"Tap again to delete all"))return;drop=()=>true}
   else{p=plots.find(x=>x.plot===state.sel);if(!p)return;if(!arm(btn,"Delete?"))return;const k=+btn.dataset.delIdx;drop=i=>i===k}
   const metaAl=p.history.map((_,i)=>p.hmeta[i-(p.history.length-p.hmeta.length)]||null);
-  const keep=p.history.filter((_,i)=>!drop(i)),keepM=metaAl.filter((_,i)=>!drop(i));
-  try{await db.collection(PROJ.details).doc(p.id).set({phone:p.phone,srValue:p.srValue,exec:p.exec,tele:p.tele,tl:p.tl,req:p.req,ack:p.ack,history:keep,hmeta:keepM,lastUpdate:keep.length?keep[keep.length-1]:"",updatedAt:keep.length?((keepM[keepM.length-1]&&keepM[keepM.length-1].at)||keep[keep.length-1].slice(0,10)):""});toast("Update deleted")}
+  const keep=p.history.filter((_,i)=>!drop(i)),keepM=metaAl.filter((_,i)=>!drop(i)),gone=p.history.filter((_,i)=>drop(i));
+  try{await db.commit(verChecks(p.id,verOf(p.id)),[logOp(PROJ,p.id,p.plot,`Removed from the history list: ${gone.join(" | ")}`,null,null),{op:"set",path:`${PROJ.details}/${p.id}`,data:{phone:p.phone,srValue:p.srValue,exec:p.exec,tele:p.tele,tl:p.tl,req:p.req,ack:p.ack,history:keep,hmeta:keepM,lastUpdate:keep.length?keep[keep.length-1]:"",updatedAt:keep.length?((keepM[keepM.length-1]&&keepM[keepM.length-1].at)||keep[keep.length-1].slice(0,10)):""}}]);toast("Update deleted")}
   catch(e){toast("Couldn't delete. Try again.")}
 }
 /* who made each update, and when (editors and the author only — this data lives in the private details) */
@@ -358,7 +358,7 @@ const REG_EDITORS=["vSu8w7uaUEPKcSIDwGM0Ll2qorq1"]; /* Akhilesh */ function canE
 function openEd(id){
   if(!canWrite)return;
   const p=plots.find(x=>x.id===id);if(!p)return;
-  if(!canEditPlot(p)){toast("Registered plots can only be changed by Akhilesh");return}current=p.id;
+  if(!canEditPlot(p)){toast("Registered plots can only be changed by Akhilesh");return}current=p.id;edVer=verOf(p.id);
   bulkIds=null;$("editor").classList.remove("bulk");keepOpt(false);$("edSave").textContent="Save";["fBuyer","fPhone","fSr"].forEach(k=>$(k).placeholder="");
   $("clearNote").textContent="This cancels the booking. The buyer, phone and SR value will be cleared when you save, and the history will keep a note of the cancelled booking.";
   $("edTitle").innerHTML=`Plot <span id="edNo"></span>`;
@@ -479,10 +479,19 @@ function syncDateField(){
 function today(){const d=new Date(Date.now()+5.5*3600e3);return d.toISOString().slice(0,10)}
 
 // a plot made Available again loses its dates: update() merges nested maps, so the whole row is rewritten
-async function writePub(id,beforePub,pubUpd,released){
-  const col=db.collection(PROJ.plots).doc(id);
-  if(released){const row=Object.assign({},beforePub,{dates:{}},pubUpd);if(!pubUpd.dates)row.dates={};await col.set(row)}else await col.update(pubUpd);
+function pubOp(id,beforePub,pubUpd,released){
+  const path=`${PROJ.plots}/${id}`;
+  if(released){const row=Object.assign({},beforePub,{dates:{}},pubUpd);if(!pubUpd.dates)row.dates={};return {op:"set",path,data:row}}return {op:"update",path,data:pubUpd};
 }
+// permanent record of a change (who, when, before and after); the database never lets anyone edit or delete these
+function logOp(proj,id,plot,action,before,after){
+  const slim=d=>{if(!d)return null;const {history,hmeta,ack,_u,...r}=d;return r};const w=x=>x?{pub:slim(x.pub),det:slim(x.det)}:null;
+  return {op:"set",path:`log/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`,data:{project:proj.id,plotId:id,plot:plot??"",action,before:w(before),after:w(after),by:MY_ID||"",at:db.SERVER_TIME}};
+}
+// what a plot looked like when it was opened; saving is refused if someone else has changed it since
+function verOf(id){const r=pub.find(d=>d.id===id);return {u:r?r.data._u:undefined,d:det[id]?det[id].updatedAt:undefined}}
+function verChecks(id,v){return [{path:`${PROJ.plots}/${id}`,same:{_u:v.u}},{path:`${PROJ.details}/${id}`,same:{updatedAt:v.d}}]}
+let edVer=null;
 // phone check: 10-digit Indian mobile (a leading +91 or 0 is fine); flagged once, Save again keeps it as typed
 function phoneIssue(v){const d=String(v||"").replace(/[\s\-().]/g,"");if(!d)return "";const x=d.replace(/^\+?91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"");
   if(!/^\d+$/.test(x))return "The phone number should have only digits.";
@@ -562,19 +571,26 @@ async function save(){
     const pubUpd={size:nv.size,survey:nv.survey,area:nv.area,facing:nv.facing,status:nv.status,buyer:nv.buyer};
     if(stChanged)pubUpd.statusChangedAt=released?today():dv;else if(newDates&&dv)pubUpd.statusChangedAt=dv;
     if(newDates)pubUpd.dates=newDates;
-    await writePub(p.id,before.pub,pubUpd,released||held);
-    await db.collection(PROJ.details).doc(p.id).set({phone:nv.phone,srValue:nv.srValue,exec:nv.exec,tele:nv.tele,tl:nv.tl,req:released||held?{}:p.req,ack:ackNow(p),lastUpdate:line,updatedAt:new Date().toISOString(),history,hmeta});
+    const detNew={phone:nv.phone,srValue:nv.srValue,exec:nv.exec,tele:nv.tele,tl:nv.tl,req:released||held?{}:p.req,ack:ackNow(p),lastUpdate:line,updatedAt:new Date().toISOString(),history,hmeta};
+    // plot, private details and the permanent record are saved together, or not at all
+    await db.commit(verChecks(p.id,edVer||verOf(p.id)),[pubOp(p.id,before.pub,pubUpd,released||held),{op:"set",path:`${PROJ.details}/${p.id}`,data:detNew},
+      logOp(PROJ,p.id,p.plot,"edit",before,{pub:Object.assign({},before.pub,pubUpd),det:detNew})]);
     closeEd();
     const what=nv.status!==p.status?`Plot ${p.plot}: ${p.status} → ${nv.status}`:`Plot ${p.plot} saved`;
     offerUndo({proj:PROJ,id:p.id,plot:p.plot,before,after:Object.assign({},before.pub,pubUpd)},what);
   }catch(e){
-    if(e&&e.code==="invalid_argument"){$("edMsg").textContent="You don't have edit access to this tracker.";setMode(false);}
+    if(e&&e.code==="conflict")$("edMsg").textContent="Someone else changed this plot while you had it open. Nothing was saved. Close it, open it again and re-enter your change.";
+    else if(e&&e.code==="invalid_argument")$("edMsg").textContent="The database refused this change. It may need the owner's approval, or your access may have changed.";
     else $("edMsg").textContent="Couldn't save. Check your connection and try again.";
   }finally{$("edSave").disabled=false}
 }
 /* undo the last save for 60 seconds */
 let undoState=null,undoTimer=null;
+// the database refuses an undo that would need the owner's approval, so don't offer it
+function undoBlocked(was,now){const a=was||"Available",b=now||"Available";
+  return (b==="Registered"&&a!==b)||(b==="On hold"&&a!==b)||(a==="Agreement"&&!["Agreement","Registered"].includes(b))||(a==="Registered"&&b!==a)}
 function offerUndo(u,label){
+  if(!isOwnerUser&&(u.items||[u]).some(it=>undoBlocked(it.before.pub.status,it.after.status))){endUndo();toast(label);return}
   clearInterval(undoTimer);undoState=Object.assign(u,{until:Date.now()+60000});
   $("undoTxt").textContent=label;$("undoBtn").disabled=false;$("undoBar").hidden=false;$("toast").hidden=true;
   const tick=()=>{const left=Math.max(0,undoState?undoState.until-Date.now():0);$("undoSec").textContent=Math.ceil(left/1000);$("undoProg").style.transform=`scaleX(${left/60000})`;if(left<=0)endUndo()};
@@ -587,14 +603,11 @@ $("undoBtn").addEventListener("click",async()=>{
   const items=u.items||[{id:u.id,plot:u.plot,before:u.before,after:u.after}];let ok=0,clash=0;
   try{
     for(const it of items){
-      const col=db.collection(u.proj.plots).doc(it.id);
       // don't overwrite someone else's newer change to this plot
-      const cur=(await col.get()).data()||{};
-      const keys=["status","buyer","statusChangedAt"];
-      if(keys.some(k=>JSON.stringify(cur[k]??"")!==JSON.stringify(it.after[k]??""))){clash++;continue}
-      await col.set(it.before.pub);
-      const dref=db.collection(u.proj.details).doc(it.id);
-      if(it.before.det)await dref.set(it.before.det);else await dref.delete();ok++;
+      const same={};for(const k of ["status","buyer","statusChangedAt"])same[k]=it.after[k]??"";
+      try{await db.commit([{path:`${u.proj.plots}/${it.id}`,same}],[{op:"set",path:`${u.proj.plots}/${it.id}`,data:it.before.pub},{op:"set",path:`${u.proj.details}/${it.id}`,data:it.before.det||{history:[],hmeta:[]}},
+        logOp(u.proj,it.id,it.plot,"undo",{pub:it.after,det:null},it.before)]);ok++}
+      catch(e){if(e&&e.code==="conflict"){clash++;continue}throw e}
     }
     endUndo();
     if(items.length===1)toast(clash?`Plot ${items[0].plot} was changed again by someone else, so it can't be undone`:`Undone: plot ${items[0].plot} is back to ${items[0].before.pub.status||"Available"}`);
@@ -1028,16 +1041,17 @@ async function saveBulk(){
     if(stChanged)pubUpd.statusChangedAt=released?today():dv;else if(newDates&&dv)pubUpd.statusChangedAt=dv;
     if(newDates)pubUpd.dates=newDates;
     const pubRow=pub.find(d=>d.id===p.id);
-    plan.push({p,pubUpd,released:released||held,det:{phone:nv.phone,srValue:nv.srValue,exec:nv.exec,tele:nv.tele,tl:nv.tl,req:released||held?{}:p.req,ack:ackNow(p),lastUpdate:line,updatedAt:new Date().toISOString(),history,hmeta},
+    plan.push({p,ver:verOf(p.id),pubUpd,released:released||held,det:{phone:nv.phone,srValue:nv.srValue,exec:nv.exec,tele:nv.tele,tl:nv.tl,req:released||held?{}:p.req,ack:ackNow(p),lastUpdate:line,updatedAt:new Date().toISOString(),history,hmeta},
       before:{pub:JSON.parse(JSON.stringify(pubRow?pubRow.data:{})),det:det[p.id]?JSON.parse(JSON.stringify(det[p.id])):null}});
   }
   if(!plan.length){if(regBad.length&&!skipped.length){msg(`None could be registered — missing details: ${regBad.slice(0,4).map(x=>`plot ${x.p.plot} (${x.m.map(m=>m[2]).join(", ")})`).join("; ")}${regBad.length>4?` and ${regBad.length-4} more`:""}.`);return}if(skipped.length){msg(`${st} needs the owner to allow it — none of these plots are allowed yet.`);return}closeEd();toast("Nothing to change on these plots");return}
   $("edSave").disabled=true;const done=[];let failed=false;
   for(const it of plan){
     msg(`Saving ${done.length+1} of ${plan.length}…`);
-    try{await writePub(it.p.id,it.before.pub,it.pubUpd,it.released);await db.collection(PROJ.details).doc(it.p.id).set(it.det);
+    try{await db.commit(verChecks(it.p.id,it.ver),[pubOp(it.p.id,it.before.pub,it.pubUpd,it.released),{op:"set",path:`${PROJ.details}/${it.p.id}`,data:it.det},
+        logOp(PROJ,it.p.id,it.p.plot,"bulk edit",it.before,{pub:Object.assign({},it.before.pub,it.pubUpd),det:it.det})]);
       done.push({id:it.p.id,plot:it.p.plot,before:it.before,after:Object.assign({},it.before.pub,it.pubUpd)})}
-    catch(e){failed=true;if(e&&e.code==="invalid_argument"){msg("You don't have edit access to this tracker.");setMode(false)}break}
+    catch(e){failed=true;if(e&&e.code==="invalid_argument")msg(`You can't save plot ${it.p.plot}: the database refused it. It may need the owner's approval.`);else if(e&&e.code==="conflict")msg(`You need to redo plot ${it.p.plot}: someone else just changed it.`);break}
   }
   $("edSave").disabled=false;
   if(failed&&!done.length){if(!$("edMsg").textContent.startsWith("You"))msg("Couldn't save. Check your connection and try again.");return}
@@ -1115,11 +1129,12 @@ function payBlockHTML(p){
   if(d&&!d.paid)h+=`<div class="pay-st ${d.overdue?"late":d.left<=3?"soon":""}">${d.overdue?"⚠ Down payment overdue":"Down payment due"} · ${esc(fmtD(d.due))} <b>(${esc(leftTxt(d))})</b></div>`;
   return h+apprPanel(p);
 }
-function histAdd(p,text,extra,mx){
+function histAdd(p,text,extra,mx,ops){
   const d=det[p.id]||{};const hist=(d.history||[]).slice(),meta=(d.hmeta||[]).slice();const line=`${today()} ${text}`;
   const history=hist.concat([line]).slice(-25);const metaOld=hist.map((_,i)=>meta[i-(hist.length-meta.length)]||null);
   const hmeta=metaOld.concat([Object.assign({at:new Date().toISOString(),by:MY_ID||""},mx||{})]).slice(-25);
-  return db.collection(PROJ.details).doc(p.id).set(Object.assign({},d,extra||{},{history,hmeta,lastUpdate:line,updatedAt:new Date().toISOString()}));
+  const nd=Object.assign({},d,extra||{},{history,hmeta,lastUpdate:line,updatedAt:new Date().toISOString()});
+  return db.commit([{path:`${PROJ.details}/${p.id}`,same:{updatedAt:d.updatedAt}}],[...(ops||[]),{op:"set",path:`${PROJ.details}/${p.id}`,data:nd},logOp(PROJ,p.id,p.plot,text,null,null)]);
 }
 // after a payment: does the owner let the editors move this plot to Agreement?
 let allowJob=null;
@@ -1163,10 +1178,9 @@ async function setAppr(p,k,on){
   else{Object.assign(cur,on?{reg:true,regDate:today(),rbooked:bookingDate(p),rbat:bookingStamp(p),rat:now}:{reg:false,rbooked:bookingDate(p),rat:now});
     // allowing registration also allows agreement, so a customer can register without an agreement
     if(on&&!isPaid(p))Object.assign(cur,{down:true,downDate:today(),booked:bookingDate(p),bat:bookingStamp(p),at:now})}
-  await db.collection(PROJ.paid).doc(p.id).set(cur);payStat[p.id]=cur;
   const req=Object.assign({},p.req||{});req[k]=null;if(k==="reg"&&on)req.agr=null;
   const r=reqOf(p,k)||(k==="reg"&&on?reqOf(p,"agr"):null);
-  await histAdd(p,on?`Owner allowed ${APPR[k].Word}`:`Owner withdrew approval for ${APPR[k].Word}`,{req},r&&r.by?{for:r.by,forName:TEAM_LEADERS.includes(whoName(r.by))?whoName(r.by):""}:null);
+  await histAdd(p,on?`Owner allowed ${APPR[k].Word}`:`Owner withdrew approval for ${APPR[k].Word}`,{req},r&&r.by?{for:r.by,forName:TEAM_LEADERS.includes(whoName(r.by))?whoName(r.by):""}:null,[{op:"set",path:`${PROJ.paid}/${p.id}`,data:cur}]);payStat[p.id]=cur;
 }
 async function requestAppr(p,k,on){const req=Object.assign({},p.req||{});req[k]=on?{at:new Date().toISOString(),by:MY_ID||""}:null;
   await db.collection(PROJ.details).doc(p.id).set(Object.assign({},det[p.id]||{},{req}))}
@@ -1808,6 +1822,7 @@ async function runReset(){
   try{
     $("rsMsg").textContent="Saving a backup first…";
     const {ps,ds}=await saveBackup();
+    await db.commit([],[logOp(pj,"","","Whole project reset to Available",null,null)]);
     const pubTodo=ps.docs.filter(d=>{const x=d.data();return x.status!=="Available"||x.buyer||x.statusChangedAt||(x.dates&&Object.keys(x.dates).length)});
     const total=pubTodo.length+ds.docs.length;let base=0;
     await pool(pubTodo,d=>db.collection(pj.plots).doc(d.id).update({status:"Available",buyer:"",statusChangedAt:"",dates:{}}),n=>rsSetProg(n,total,"Clearing"));
@@ -1830,6 +1845,7 @@ $("rsRestore").addEventListener("click",async()=>{
     const ds=await db.collection(pj.details).get();const keep=new Set(rows.filter(r=>r.det).map(r=>r.id));
     const extra=ds.docs.filter(d=>!keep.has(d.id));
     const jobs=[...rows.filter(r=>r.pub).map(r=>()=>db.collection(pj.plots).doc(r.id).set(r.pub)),...rows.filter(r=>r.det).map(r=>()=>db.collection(pj.details).doc(r.id).set(r.det)),...extra.map(d=>()=>db.collection(pj.details).doc(d.id).delete())];
+    await db.commit([],[logOp(pj,"","",`Project restored from the backup of ${meta.ts}`,null,null)]);
     await pool(jobs,j=>j(),n=>rsSetProg(n,jobs.length,"Restoring"));
     $("rsMsg").textContent=`Restored ${pj.name} to the backup from ${new Date(meta.ts).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}.`;toast(`${pj.name} restored`);
   }catch(e){$("rsMsg").textContent=e&&e.code==="corrupt"?"That backup is incomplete, so nothing was restored.":"Restore stopped part-way (connection problem). Tap Restore again to finish."}

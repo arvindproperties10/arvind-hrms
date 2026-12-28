@@ -94,18 +94,48 @@ service cloud.firestore {
     // ---- Plot Register app (/plots): its own collections, all named pr_… ----
     // access per login, set by an administrator in Access control (users/{uid}.plotAccess):
     //   none · view (map, status, buyer name) · edit (plots, buyers, history) · admin (approvals, payments, backups)
-    // HRMS administrators are always Plot Register admins; old logins without plotAccess keep edit unless noPlots is set.
+    // HRMS administrators are always Plot Register admins. A login with no plotAccess set has no access.
     function prEdit() { return ['pr_plots', 'pr_details', 'pr_lakeview-plots', 'pr_lakeview-details', 'pr_vruksha-plots', 'pr_vruksha-details', 'pr_orchids-plots', 'pr_orchids-details']; }
     function prOwner() { return ['pr_paystatus', 'pr_lakeview-paystatus', 'pr_vruksha-paystatus', 'pr_orchids-paystatus', 'pr_payments', 'pr_lakeview-payments', 'pr_vruksha-payments', 'pr_orchids-payments', 'pr_meta']; }
     function prPublic() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_orchids-plots', 'pr_meta', 'pr_people']; }
-    function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', me().get('noPlots', false) == true ? 'none' : 'edit') : 'none'); }
+    function plv() { return isOwner() ? 'admin' : (active() ? me().get('plotAccess', 'none') : 'none'); }
     function prOk() { return plv() in ['view', 'edit', 'admin']; }
     function prEditor() { return plv() in ['edit', 'admin']; }
     function prAdmin() { return plv() == 'admin'; }
+    function prPlots() { return ['pr_plots', 'pr_lakeview-plots', 'pr_vruksha-plots', 'pr_orchids-plots']; }
+    function prDetails() { return ['pr_details', 'pr_lakeview-details', 'pr_vruksha-details', 'pr_orchids-details']; }
+    // ---- owner approvals, checked here as well as on the screen ----
+    function payOf(col, id) {
+      let pc = col == 'pr_plots' ? 'pr_paystatus' : col == 'pr_lakeview-plots' ? 'pr_lakeview-paystatus'
+        : col == 'pr_vruksha-plots' ? 'pr_vruksha-paystatus' : 'pr_orchids-paystatus';
+      return get(/databases/$(database)/documents/$(pc)/$(id)).data;   // no approval record = refused
+    }
+    function plotDate(d, k) { return d.get('dates', {}).get(k, ''); }
+    // each approval belongs to one booking (or hold): its date must match the plot's date as it was before this change
+    function agrOk(col, id) { let a = payOf(col, id); return a.get('down', false) == true && a.get('booked', '') == plotDate(resource.data, 'Booked'); }
+    function regOk(col, id) { let a = payOf(col, id); return a.get('reg', false) == true && a.get('rbooked', '') == plotDate(resource.data, 'Booked'); }
+    function holdOk(col, id) { let a = payOf(col, id); return a.get('hold', false) == true && a.get('hdate', '') == plotDate(resource.data, 'On hold'); }
+    // the one person allowed to change Registered plots (same id as REG_EDITORS in plots/app.js)
+    function regEditor() { return request.auth.uid in ['vSu8w7uaUEPKcSIDwGM0Ll2qorq1']; }
+    function plotMoveOk(col, id) {
+      let was = resource.data.get('status', 'Available');
+      let now = request.resource.data.get('status', 'Available');
+      return (was != 'Registered' || regEditor())
+        && (was != 'On hold' || now == 'On hold' || holdOk(col, id))
+        && (now != 'Agreement' || was in ['Agreement', 'Agreement done', 'Registered'] || agrOk(col, id))
+        && (now != 'Registered' || was == 'Registered' || regOk(col, id));
+    }
+    // permanent record of plot changes: can be added to, never changed or deleted, by anyone
+    match /pr_log/{id} {
+      allow read: if prAdmin();
+      allow create: if prEditor() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+    }
     match /{col}/{id} {
       allow read: if (prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups')
         || (canRead('incentives') && col in prEdit());   // Incentives: the month's registered plots and who sold them (sq ft credit)
-      allow write: if (prEditor() && col in prEdit()) || (prAdmin() && (col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
+      allow write: if (prAdmin() && (col in prEdit() || col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
+      allow create, update: if prEditor() && col in prDetails();
+      allow update: if prEditor() && col in prPlots() && plotMoveOk(col, id);
     }
 
     // company phone numbers / SIM cards: same access as the Employees section
@@ -176,9 +206,22 @@ service cloud.firestore {
       allow read: if canRead('payroll');
       allow write: if canEdit('payroll');
     }
+    // a finalized month is locked: the only change allowed is reopening it, which leaves its figures as they were
+    function payrun(ym) { return /databases/$(database)/documents/data/hr/payruns/$(ym); }
+    function finalBefore(ym) { return exists(payrun(ym)) && get(payrun(ym)).data.get('status', '') == 'final'; }
+    function finalAfter(ym) { return existsAfter(payrun(ym)) && getAfter(payrun(ym)).data.get('status', '') == 'final'; }
     match /data/hr/payruns/{id} {
       allow read: if canRead('payroll');
-      allow write: if canEdit('payroll');
+      allow create: if canEdit('payroll');
+      allow update: if canEdit('payroll') && (resource.data.get('status', '') != 'final'
+        || (request.resource.data.status == 'reopened'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reopenedAt', 'by'])));
+      allow delete: if isOwner() || (canEdit('payroll') && resource.data.get('status', '') != 'final');
+    }
+    // permanent record of every finalize and reopen, with the figures at that moment
+    match /paylog/{id} {
+      allow read: if canRead('payroll');
+      allow create: if canEdit('payroll') && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
     match /data/hr/incentives/{id} {
       allow read: if canRead('incentives');
@@ -194,7 +237,10 @@ service cloud.firestore {
     }
     match /payslips/{id} {
       allow read: if canRead('payroll') || mine(resource.data);
-      allow write: if canEdit('payroll');
+      // published together with the month being finalized, then locked until it is reopened
+      allow create: if canEdit('payroll') && !finalBefore(request.resource.data.ym);
+      allow update: if canEdit('payroll') && request.resource.data.ym == resource.data.ym && !finalBefore(resource.data.ym);
+      allow delete: if isOwner() || (canEdit('payroll') && (resource == null || !finalAfter(resource.data.ym)));
     }
     match /myinc/{id} {
       allow read: if canRead('incentives') || mine(resource.data);
@@ -252,6 +298,7 @@ service cloud.firestore {
         && request.resource.data.date == istDate()
         && request.resource.data.img is string
         && request.resource.data.img.size() < 160000;
+      allow create, update: if isOwner();   // restoring a backup
       allow delete: if canEdit('attendance');
     }
   }

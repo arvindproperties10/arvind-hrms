@@ -1,7 +1,7 @@
 // Plot Register: open instantly from the copy saved on the phone, then check for a newer version in the background.
 // If the page changed, the open page is told and reloads itself at a safe moment (on the start screen).
-const CACHE = "sp-plots-v5";
-const SHELL = ["./", "./manifest.webmanifest", "./icons/pr-icon-192.png", "./icons/brand-logo.webp", "../fb.js"];
+const CACHE = "sp-plots-v6";
+const SHELL = ["./", "./manifest.webmanifest", "./icons/pr-icon-192.png", "./icons/brand-logo.webp", "../fb.js?v=20261228"];
 const SDK = "https://www.gstatic.com/firebasejs/";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sp-plots-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

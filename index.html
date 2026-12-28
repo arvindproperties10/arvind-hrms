@@ -3324,7 +3324,7 @@ function needLogin(){ if(!connected) return true; if(!authReady) return true; re
 function firstAllowed(){ if(!isStaffU() && myEmp()) return "checkin"; for(const [k] of SECTIONS) if(canSee(k)) return k; if(myEmp()) return "checkin"; return isOwnerV ? "access" : ""; }
 // which section a stored path belongs to, for the in-page write guard
 function pathSection(path){
-  if(path.startsWith("data/hr/salaries") || path.startsWith("data/hr/payruns") || path.startsWith("data/hr/config/payroll") || path.startsWith("payslips")) return "payroll";
+  if(path.startsWith("data/hr/salaries") || path.startsWith("data/hr/payruns") || path.startsWith("data/hr/config/payroll") || path.startsWith("payslips") || path.startsWith("paylog")) return "payroll";
   if(path.startsWith("employees") || path.startsWith("directory") || path.startsWith("numbers")) return "employees";
   if(path.startsWith("attendance") || path.startsWith("attfix") || path.startsWith("config/app")) return "attendance";
   if(path.startsWith("leaves") || path.startsWith("holidays") || path.startsWith("perms")) return "leave";
@@ -3398,7 +3398,7 @@ function ledger(id){
   if(LEDGER[id]) return LEDGER[id];
   const e = S.emps[id] || {};
   let start = LEAVE_START; if(e.joined && e.joined.slice(0,7) > start) start = e.joined.slice(0,7);
-  if(isStaffU()) loadOffDayCi();
+  if(isStaffU()){ loadOffDayCi(); ciReady(today.slice(0,7)); }
   const eligYm = start;   // paid leave accrues from the joining month (the 3-month wait applies to incentives, not leave)
   const coDates = compEarned(id); let coUsedNow = 0, coBooked = 0;
   // each comp off covers leave from the 1st of its month (even before it was earned) to its expiry; it can be used in halves
@@ -3552,7 +3552,7 @@ const quiet = e => console.warn(e);
 function resetData(){
   for(const k of Object.keys(S)) S[k] = {};
   for(const k of Object.keys(HOL)) delete HOL[k];
-  USERS = {}; USERS_LOADED = false; APP = {}; DIR_LOADED = false; CI_LOADED.clear(); CI_FROM = ""; loaded.emp = false; LEDGER = {}; OFF_CI.clear();
+  USERS = {}; USERS_LOADED = false; APP = {}; DIR_LOADED = false; CI_LOADED.clear(); CI_DONE.clear(); CI_FROM = ""; loaded.emp = false; LEDGER = {}; OFF_CI.clear();
 }
 const intoMap = (target, s, key = d => d.id) => { s.docs.forEach(d => target[key(d)] = d.data()); };
 // ---- check-ins saved on this device (finished days never change) ----
@@ -3588,7 +3588,7 @@ function subscribe(){
     // download the days since that copy was made (a full download at most once a week)
     { const sv = ciSaved(), from = sv && sv.from && sv.from <= CI_FROM && sv.cover > CI_FROM ? sv.cover : CI_FROM;
       if(from !== CI_FROM) for(const [k, v] of Object.entries(sv.docs)) if(v && v.date >= CI_FROM && v.date < from) S.ci[k] = v;
-      sub(db.collection("checkins").where("date", ">=", from).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= from) delete S.ci[k]; intoMap(S.ci, s); hideTest(); render(); ciSave(CI_FROM, from === CI_FROM); }, quiet)); }
+      sub(db.collection("checkins").where("date", ">=", from).onSnapshot(s => { for(const k of Object.keys(S.ci)) if(k >= from) delete S.ci[k]; intoMap(S.ci, s); hideTest(); CI_DONE.add("live"); render(); ciSave(CI_FROM, from === CI_FROM); }, quiet)); }
     if(canSee("numbers")) sub(db.collection("numbers").onSnapshot(s => { S.nums = {}; intoMap(S.nums, s); NUMS_LOADED = true; render(); }, e => { NUMS_ERR = e && (e.code||e.message) || "error"; render(); }));
     if(canSee("payroll")){
       sub(db.collection("data/hr/salaries").onSnapshot(s => { S.sal={}; intoMap(S.sal, s); render(); }, quiet));
@@ -4044,13 +4044,13 @@ function accessView(){
     <div class="panel daypanel">
       <div class="teamsearch"><input type="search" id="uQ" placeholder="Search name or Employee ID" value="${esc(UI.uQ||"")}" autocomplete="off"></div>
       <div class="erows">${shown.map(empRow).join("") || `<p class="empty">No one matches.</p>`}</div>
-      ${emps.length ? `<button class="btn ghost uc-toggle" data-act="u-joinpw-open">Reset passwords to joining dates</button>` : ""}
+      ${emps.length ? `<button class="btn ghost uc-toggle" data-act="u-joinpw-open">Reset everyone's passwords</button>` : ""}
     </div>
     <p class="hint">New logins get a temporary password and choose their own at first sign-in. Employees sign in with their Employee ID, e.g. ${esc((empList()[0]?.code)||"SP001")}.</p>` +
     `<h2 class="sect-h">Data</h2>
     <div class="panel tools-panel" id="clearPanel">
-      <div class="tp-row"><div><b>Download backup</b><small>Every record in one file. Do this monthly.</small></div><button class="btn small" data-act="bk-download">Download</button></div>
-      <div class="tp-row"><div><b>Restore or import</b><small>Load a backup or the old HRMS file.</small></div><label class="btn small">Choose file<input type="file" id="impJson" accept=".json,application/json" hidden></label></div>
+      <div class="tp-row"><div><b>Download backup</b><small>HRMS and Plot Register records in one file. It has private data: keep it somewhere safe. Do this monthly.</small></div><button class="btn small" data-act="bk-download">Download</button></div>
+      <div class="tp-row"><div><b>Restore or import</b><small>Load a backup or the old HRMS file. Logins and Plot Register records in the file are not changed.</small></div><label class="btn small">Choose file<input type="file" id="impJson" accept=".json,application/json" hidden></label></div>
       <span class="note" id="impStatus"></span>
       <div class="tp-row col"><div><b>Clear old records</b><small>Deletes attendance, check-ins, leave, payroll and incentive records up to the date below. Employees, pay, logins and settings stay. A backup downloads first.</small></div>
         <div class="tp-inline"><input type="date" id="clr_cut" value="2026-10-31" max="${today}"><button class="btn small" data-act="clr-preview">Preview</button></div></div>
@@ -4079,7 +4079,7 @@ function homeView(){
 }
 // ---------- master access control (administrators only: who can open what in the HRMS and the Plot Register) ----------
 const PLOT_LEVELS = [["none","No access"],["view","View only"],["edit","Edit"],["admin","Admin"]];
-function plotLvl(u){ if(!u) return "none"; if(u.role==="owner") return ["view","edit"].includes(u.plotAccess) ? u.plotAccess : "admin"; if(u.active===false) return "none"; return u.plotAccess || (u.noPlots ? "none" : "edit"); }
+function plotLvl(u){ if(!u) return "none"; if(u.role==="owner") return ["view","edit"].includes(u.plotAccess) ? u.plotAccess : "admin"; if(u.active===false) return "none"; return u.plotAccess || "none"; }   // access must be given; a login with nothing set has none
 function hrType(u){ return u.role==="owner" ? "admin" : u.role==="staff" ? (u.manager ? "manager" : "staff") : "employee"; }
 const HR_TYPES = [["admin","Administrator"],["manager","Manager"],["staff","Office staff"],["employee","Employee"]];
 const HR_TYPE_SUM = {admin:"Everything, including pay, incentives and this page", manager:"Sees everyone · approves leave · no pay", employee:"Own check-in, attendance, leave and payslips"};
@@ -4184,7 +4184,7 @@ async function makeLogin(loginId, pw, profile){
   if(ex && ex.exists) throw {msg:`The login ID ${key} is already used.`};
   const {uid, email} = await window.FB.createLogin(key, pw);
   await db.batch([
-    {op:"set", path:"users/"+uid, data:{...profile, uid, email, loginId:key, active:true, mustChange:true, createdAt:new Date().toISOString(), createdBy:ME.name||""}},
+    {op:"set", path:"users/"+uid, data:{plotAccess:"none", noPlots:true, ...profile, uid, email, loginId:key, active:true, mustChange:true, createdAt:new Date().toISOString(), createdBy:ME.name||""}},
     {op:"set", path:"logins/"+key, data:{email, uid}}]);
   return uid;
 }
@@ -4227,7 +4227,7 @@ async function userAction(btn){
   if(act==="pw") return resetPwDrawer(uid);
   if(act==="admin" || act==="unadmin"){ if(uDelArmed!==uid+act){ uDelArmed = uid+act; btn.textContent = act==="admin" ? "Tap again: full access" : "Tap again to remove"; setTimeout(()=>{ uDelArmed=""; render(); }, 4000); return; }
     uDelArmed = ""; try{ await db.doc("users/"+uid).update({role: act==="admin" ? "owner" : "staff", perms: u.perms || {dashboard:"view"}}); toast(act==="admin" ? `${u.name} is now an administrator` : `${u.name} is no longer an administrator`); closeDrawer(); }catch(e){ fail(e); } return; }
-  if(act==="plots"){ try{ await db.doc("users/"+uid).update({noPlots: !u.noPlots}); toast(u.noPlots ? `${u.name} can open the Plot Register again` : `Plot Register hidden for ${u.name}`); USERS[uid] = {...u, noPlots: !u.noPlots}; manageDrawer(uid); render(); }catch(e){ fail(e); } return; }
+  if(act==="plots"){ try{ const off = plotLvl(u)==="none", p = {plotAccess: off ? "view" : "none", noPlots: !off}; await db.doc("users/"+uid).update(p); toast(off ? `${u.name} can view the Plot Register` : `Plot Register hidden for ${u.name}`); USERS[uid] = {...u, ...p}; manageDrawer(uid); render(); }catch(e){ fail(e); } return; }
   if(act==="manager"){ try{ await db.doc("users/"+uid).update({role:"staff", manager:true, title:"Manager", perms:{...MANAGER_PERMS}, approveLeave:true}); toast(`${u.name} is now a manager`); closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="staff"){ try{ await db.doc("users/"+uid).update({role:"staff", title:S.emps[u.empId]?.designation||"", perms:{dashboard:"view"}}); toast(`${u.name} is now a staff login. Set their access above.`);  closeDrawer(); }catch(e){ fail(e); } return; }
   if(act==="toggle"){ try{ await db.doc("users/"+uid).update({active: u.active===false}); toast(u.active===false ? "Login switched on" : "Login switched off"); closeDrawer(); }catch(e){ fail(e); } return; }
@@ -4254,37 +4254,39 @@ async function doResetPw(btn){
   try{ await resetLogin(u, pw); closeDrawer(); toast(`Password reset for ${u.name}`); }
   catch(e){ btn.disabled = false; msg("Couldn't reset. Check your connection and try again."); }
 }
-// joining date as a temporary password, e.g. 30 Jun 2025 → 30062025 (DDMMYYYY) or 20250630 (YYYYMMDD)
-const joinPw = (e, fmt) => { const [y,m,d] = String(e.joined||"").split("-"); if(!y||!m||!d) return ""; return fmt==="ymd" ? `${y}${m}${d}` : `${d}${m}${y}`; };
+// give every employee login a new random temporary password; the list downloads once
 function joinPwDrawer(){
-  const list = Object.values(USERS).filter(u => u.empId && u.uid!==ME.uid);
-  const ex = list.map(u => S.emps[u.empId]).find(e => e && e.joined) || {joined:"2025-06-30", name:"Example"};
-  const skip = list.filter(u => !S.emps[u.empId]?.joined).map(u => u.name);
-  openDrawer(`<header><h3>Passwords from joining dates</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
-  <div class="body"><p class="note" style="margin:0">Every login linked to an employee record (${list.length}) gets their joining date as a new temporary password, written without hyphens. They keep their login ID and must choose their own password at the next sign-in.</p>
-    <div class="field"><label for="jp_fmt">Format</label><select id="jp_fmt"><option value="dmy">Day Month Year: ${esc(ex.name)} → ${joinPw(ex,"dmy")}</option><option value="ymd">Year Month Day: ${esc(ex.name)} → ${joinPw(ex,"ymd")}</option></select></div>
-    ${skip.length ? `<p class="note" style="margin:0">Skipped, no joining date: ${esc(skip.join(", "))}.</p>` : ""}
-    <p class="note" style="margin:0">Anyone who knows a colleague's joining date could sign in as them until they change it, so ask everyone to sign in and set their own password soon.</p>
+  const list = Object.values(USERS).filter(u => u.empId && u.uid!==ME.uid && u.loginId);
+  openDrawer(`<header><h3>Reset everyone's passwords</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header>
+  <div class="body"><p class="note" style="margin:0">Every login linked to an employee record (${list.length}) gets its own random temporary password. They keep their login ID and must choose their own password at the next sign-in.</p>
+    <p class="note" style="margin:0">The list downloads as a file when it finishes. Hand each password out privately, then delete the file.</p>
     <div id="uMsg"></div></div>
-  <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="u-joinpw">Reset ${list.length - skip.length} passwords</button></footer>`);
+  <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="u-joinpw">Reset ${list.length} passwords</button></footer>`);
 }
 async function doJoinPw(btn){
-  const fmt = $("#jp_fmt").value; const list = Object.values(USERS).filter(u => u.empId && u.uid!==ME.uid && S.emps[u.empId]?.joined && u.loginId);
-  btn.disabled = true; let ok = 0; const bad = [];
-  for(const u of list){ btn.textContent = `Resetting ${ok+bad.length+1} of ${list.length}…`;
-    try{ await resetLogin(u, joinPw(S.emps[u.empId], fmt)); ok++; }catch(e){ bad.push(u.name); }
+  const list = Object.values(USERS).filter(u => u.empId && u.uid!==ME.uid && u.loginId);
+  btn.disabled = true; const made = [], bad = [];
+  for(const u of list){ btn.textContent = `Resetting ${made.length+bad.length+1} of ${list.length}…`;
+    const pw = tempPw(); try{ await resetLogin(u, pw); made.push([u.loginId, u.name||"", pw]); }catch(e){ bad.push(u.name); }
     await new Promise(r => setTimeout(r, 350)); }
-  closeDrawer(); toast(bad.length ? `${ok} reset · failed: ${bad.join(", ")}` : `${ok} passwords reset to joining dates`);
+  const csv = "Login ID,Name,Temporary password\n" + made.map(r => r.map(x => /[",]/.test(x) ? `"${x.replace(/"/g,'""')}"` : x).join(",")).join("\n");
+  let saved = true; try{ await downloads.save({filename:`arvind-hrms-temporary-passwords-${today}.csv`, data:csv}); }catch(_){ saved = false; }
+  if(!saved) return $("#uMsg").innerHTML = `<div class="confirm">The list couldn't be downloaded. Copy it now:<pre>${esc(csv)}</pre></div>`;
+  closeDrawer(); toast(`${made.length} passwords reset. The list was downloaded; keep it private.${bad.length ? ` Failed: ${bad.join(", ")}` : ""}`);
 }
 async function setUserField(uid, patch, note){ if(!USERS[uid]) return; USERS[uid] = deepMerge(USERS[uid], patch); try{ await db.doc("users/"+uid).update(patch); if(note) toast(note); }catch(e){ fail(e); } }
 async function importJson(file){
   const st = $("#impStatus"); const say = t => { if(st) st.textContent = t; };
   let data; try{ data = JSON.parse(await file.text()); }catch(_){ say("That file isn't valid JSON."); return; }
   if(!data || data._format!=="arvind-hrms-migration-1" || !data.collections){ say("That isn't the HRMS migration file."); return; }
-  const ops = []; for(const [col, docs] of Object.entries(data.collections)) for(const [id, d] of Object.entries(docs)) ops.push({op:"set", path:`${col}/${id}`, data:d});
+  // finalized months are locked in the database: leave those as they are, and load payroll runs last so their payslips can go in first
+  const ops = []; let kept = 0; const last = "data/hr/payruns";
+  for(const [col, docs] of Object.entries(data.collections).sort((a,b) => (a[0]===last) - (b[0]===last))) for(const [id, d] of Object.entries(docs)){
+    if((col===last && runFinal(id)) || (col==="payslips" && runFinal(d.ym || id.slice(-7)))){ kept++; continue; }
+    ops.push({op:"set", path:`${col}/${id}`, data:d}); }
   for(const [date, day] of Object.entries(data.collections.attendance||{})) for(const [id, m] of Object.entries(day.marks||{})) if(m) ops.push({op:"set", path:`attfix/${date}_${id}`, data:{empId:id, date, mark:m}});
   say(`Importing ${ops.length} records…`);
-  try{ await db.batch(ops); say(`Done: ${ops.length} records imported.`); toast("Old HRMS data imported"); }catch(e){ console.error(e); say("Import failed. Check that the security rules are published and try again."); }
+  try{ await db.batch(ops); say(`Done: ${ops.length} records imported.${kept ? ` ${kept} payroll records of finalized months were left as they are.` : ""}`); toast("Old HRMS data imported"); }catch(e){ console.error(e); say("Import failed. Check that the security rules are published and try again."); }
 }
 
 // ---------- extra views ----------
@@ -4421,10 +4423,12 @@ function attCard(e, d, canMark){
 }
 
 // ---- backup and clearing old records (administrator) ----
-const BK_COLS = ["numbers","employees","attendance","attfix","leaves","holidays","checkins","selfies","payslips","myinc","directory","data/hr/salaries","data/hr/payruns","data/hr/incentives","data/hr/registrations","data/hr/config"];
+const BK_COLS = ["numbers","employees","attendance","attfix","leaves","holidays","checkins","perms","presence","faces","selfies","payslips","myinc","directory","data/hr/salaries","data/hr/payruns","data/hr/incentives","data/hr/registrations","data/hr/config"];
+// kept in the backup file for safety, but not put back by "Restore or import" (logins, Plot Register, permanent records)
+const BK_REF = ["users","logins","paylog","pr_log","pr_meta","pr_people",...["","lakeview-","vruksha-","orchids-"].flatMap(p => ["plots","details","paystatus"].map(k => `pr_${p}${k}`))];
 async function backupAll(){
-  const out = {_format:"arvind-hrms-migration-1", exportedAt:new Date().toISOString(), collections:{}};
-  for(const col of BK_COLS){ const s = await window.FB.db.collection(col).get(); out.collections[col] = {}; s.docs.forEach(d => out.collections[col][d.id] = d.data()); }
+  const out = {_format:"arvind-hrms-migration-1", exportedAt:new Date().toISOString(), collections:{}, reference:{}};
+  for(const [cols, to] of [[BK_COLS, out.collections], [BK_REF, out.reference]]) for(const col of cols){ const s = await window.FB.db.collection(col).get(); to[col] = {}; s.docs.forEach(d => to[col][d.id] = d.data()); }
   try{ const a = await window.FB.db.doc("config/app").get(); if(a.exists) out.collections["config"] = {app:a.data()}; }catch(_){}
   await downloads.save({filename:`arvind-hrms-backup-${today}.json`, data:JSON.stringify(out)});
   return out;
@@ -4889,6 +4893,7 @@ const dayShort = d => parse(d).toLocaleDateString("en-IN",{weekday:"short", day:
 const m2hm = m => { const h = Math.floor(m/60), mm = m%60; return `${h}h ${pad(mm)}m`; };
 let APP = {};                       // config/app → {goLive}
 const goLive = () => APP.goLive || "";
+const CI_DONE = new Set();          // months (and "live") whose check-ins have actually arrived
 const CI_LOADED = new Set();        // months of check-ins fetched on demand (staff)
 let CI_FROM = "";                   // live check-in feed starts here (staff)
 function ciFor(id, d){
@@ -5224,7 +5229,13 @@ function ensureMonth(ym){
   if(!isStaffU() || !db || !ym || CI_LOADED.has(ym) || (CI_FROM && `${ym}-31` >= CI_FROM)) return;
   CI_LOADED.add(ym);
   db.collection("checkins").where("date", ">=", `${ym}-01`).where("date", "<=", `${ym}-31`).get()
-    .then(s => { s.docs.forEach(d => S.ci[d.id] = d.data()); render(); }, e => { CI_LOADED.delete(ym); console.warn(e); });
+    .then(s => { s.docs.forEach(d => S.ci[d.id] = d.data()); CI_DONE.add(ym); render(); }, e => { CI_LOADED.delete(ym); console.warn(e); });
+}
+// Leave balances carry forward, so a month's payroll needs the check-ins of every month since the ledger began.
+function ciReady(ym){
+  let ok = CI_DONE.has("live");
+  for(let m = COMP_FROM.slice(0,7); m <= ym; m = shiftYm(m,1)){ if(CI_FROM && `${m}-31` >= CI_FROM) continue; ensureMonth(m); if(!CI_DONE.has(m)) ok = false; }
+  return ok;
 }
 async function showSelfie(docId, name){
   $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><div class="modal sm" role="dialog" aria-modal="true"><header><h3>${esc(name)}</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></header><div class="body" id="selfieBody"><p class="note">Loading photo…</p></div></div>`;
@@ -5547,7 +5558,7 @@ leave(){
 payroll(){
   if(!UI.payMonth) UI.payMonth = today.slice(0,7);
   if(!isAdmin) return head("Payroll","") + `<div class="panel"><h2>Payroll is limited to editors</h2><p class="empty">Salary figures are visible only to the owner and editors of this page.</p></div>`;
-  const ym = UI.payMonth, C = cfg(), run = S.runs[ym], final = runFinal(ym);
+  const ym = UI.payMonth, C = cfg(), run = S.runs[ym], final = runFinal(ym); if(!final) ciReady(ym);   // start loading what finalizing needs
   const allRows = payList(ym), rows = allRows.filter(r => !payOut(r, ym));
   const skippedIds = Object.entries(S.runs[ym]?.skip || {}).filter(([,v]) => v).map(([id]) => id);
   const longAway = final ? [] : rows.filter(r => offDaysOf(r.p) > LONG_LEAVE);
@@ -5562,7 +5573,7 @@ payroll(){
     notes += `<div class="banner info"><span>Salary run due by <b>${fmtD(payDue(ym))}</b> &nbsp;${duePill(false, payDue(ym))}</span></div>`;
     if(noSal) notes += `<div class="banner"><span>${noSal} employee${noSal>1?"s have":" has"} no salary set. Open each one from Employees to enter their monthly pay.</span><a class="btn small" href="#employees">Go to employees</a></div>`;
     if(longAway.length) notes += `<div class="banner"><span><b>Long leave:</b> ${longAway.map(r => `${esc(r.e.name)} (${offDaysOf(r.p)} days away)`).join(", ")} ${longAway.length>1?"were":"was"} away more than ${LONG_LEAVE} working days this month. Tap <b>Exclude</b> beside a name to leave them out of this month's payroll.</span></div>`;
-    if(unm) notes += `<div class="banner"><span>${unm} working day${unm>1?"s":""} this month have no attendance mark. Unmarked days are paid in full.</span><a class="btn small" href="#attendance">Go to attendance</a></div>`;
+    if(unm) notes += `<div class="banner"><span>${unm} working day${unm>1?"s":""} this month have no attendance mark. Mark them before you finalize; until then they are shown as paid.</span><a class="btn small" href="#attendance">Go to attendance</a></div>`;
   }
   return head("Payroll", `${monthName(ym)} · ${rows[0]?.p.working ?? 0} working days (Tuesdays off${(()=>{ const n = Object.keys(HOL).filter(d=>d.startsWith(ym) && parse(d).getDay()!==WEEKLY_OFF).length; return n ? `, ${n} company holiday${n>1?"s":""}` : ""; })()})`, tools) + notes +
    `<div class="tablewrap fill stickyhead"><table class="t-pay"><thead><tr><th>Employee</th><th class="num">Paid days</th><th class="num">LOP</th><th class="num">Monthly pay</th><th class="num">LOP deduction</th><th class="num">Net pay</th></tr></thead><tbody>
@@ -6422,13 +6433,23 @@ async function saveSettings(){
 }
 
 let finalArmed = false;
+// why this month can't be finalized yet ("" = it can)
+function finalBlock(ym){
+  if(today.slice(0,7) <= ym) return `${monthName(ym)} isn't over yet. Finalize it from the 1st of the next month.`;
+  if(!ciReady(ym)) return "Check-ins are still loading. Wait a few seconds and try again.";
+  const un = payList(ym).filter(r => !paySkipped(r.e.id, ym) && r.p.unmarked);
+  if(un.length) return `Mark attendance first: ${un.slice(0,3).map(r => `${r.e.name} (${r.p.unmarked} day${r.p.unmarked>1?"s":""})`).join(", ")}${un.length>3?` and ${un.length-3} more`:""}.`;
+  return "";
+}
+const payLogOp = (ym, action, rows) => ({op:"set", path:`paylog/${ym}_${Date.now()}`, data:{ym, action, rows, by:ME.uid, byName:actorName(), at:db.SERVER_TIME}});
 async function finalizeRun(btn){
-  const ym = UI.payMonth;
+  const ym = UI.payMonth; const why = finalBlock(ym); if(why){ finalArmed = false; toast(why); return; }
   if(!finalArmed){ finalArmed = true; btn.textContent = "Click again to lock " + monthName(ym); setTimeout(()=>{ finalArmed=false; render(); }, 4000); return; }
   finalArmed = false; btn.disabled = true;
   const rows = {}; payList(ym).forEach(({e,p}) => { rows[e.id] = {...p, ...(paySkipped(e.id, ym) ? {skipped:true} : {}), name:e.name, code:e.code, dept:e.dept, designation:e.designation||""}; });
-  try{ await db.collection("data/hr/payruns").doc(ym).set({month:ym, status:"final", rows, ...(S.runs[ym]?.excuse ? {excuse:S.runs[ym].excuse} : {}), ...(S.runs[ym]?.skip ? {skip:S.runs[ym].skip} : {}), finalizedAt:new Date().toISOString(), by:myId});
-    await db.batch(Object.entries(rows).filter(([, r]) => !r.skipped).map(([id, r]) => { const e = S.emps[id] || {}; return {op:"set", path:`payslips/${id}_${ym}`, data:{...r, empId:id, ym, joined:e.joined||"", location:e.location||"", payDate:payDue(ym), publishedAt:new Date().toISOString()}}; }));
+  // the locked month, its payslips and the permanent record are saved together
+  try{ await db.batch([{op:"set", path:"data/hr/payruns/"+ym, data:{month:ym, status:"final", rows, ...(S.runs[ym]?.excuse ? {excuse:S.runs[ym].excuse} : {}), ...(S.runs[ym]?.skip ? {skip:S.runs[ym].skip} : {}), finalizedAt:new Date().toISOString(), by:myId}}, payLogOp(ym, "finalized", rows),
+      ...Object.entries(rows).filter(([, r]) => !r.skipped).map(([id, r]) => { const e = S.emps[id] || {}; return {op:"set", path:`payslips/${id}_${ym}`, data:{...r, empId:id, ym, joined:e.joined||"", location:e.location||"", payDate:payDue(ym), publishedAt:new Date().toISOString()}}; })]);
     toast(`${monthName(ym)} payroll finalized · payslips published`); }catch(e){ fail(e); render(); }
 }
 const roleKey = e => isTL(e) ? "Team Leaders" : isTele(e.dept) ? "Tele Calling" : isSalesR(e.dept) ? "Sales Executives" : "Others";
@@ -6776,7 +6797,7 @@ document.addEventListener("click", async ev => {
   else if(a==="settings") settingsDrawer();
   else if(a==="save-settings") saveSettings();
   else if(a==="run-final") finalizeRun(t);
-  else if(a==="run-reopen"){ t.disabled=true; try{ const ym = UI.payMonth; await db.collection("data/hr/payruns").doc(ym).update({status:"reopened", reopenedAt:new Date().toISOString(), by:myId}); await db.batch(Object.keys(S.runs[ym]?.rows||{}).map(id => ({op:"delete", path:`payslips/${id}_${ym}`}))); toast("Payroll reopened · payslips withdrawn"); }catch(e){ t.disabled=false; fail(e); } }
+  else if(a==="run-reopen"){ t.disabled=true; try{ const ym = UI.payMonth; const rows = S.runs[ym]?.rows||{}; await db.batch([{op:"update", path:"data/hr/payruns/"+ym, data:{status:"reopened", reopenedAt:new Date().toISOString(), by:myId}}, payLogOp(ym, "reopened", rows), ...Object.keys(rows).map(id => ({op:"delete", path:`payslips/${id}_${ym}`}))]); toast("Payroll reopened · payslips withdrawn"); }catch(e){ t.disabled=false; fail(e); } }
   else if(a==="inc-complete"){ const act=document.activeElement; if(act && /^inc[vsan]_/.test(act.id)) await saveInc(act.id, act.value); await setIncStatus("complete"); }
   else if(a==="inc-rates") ratesDrawer();
   else if(a==="save-rates") saveRates();
@@ -7414,7 +7435,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261207100626";
+window.APP_VERSION = "20261228120000";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }
