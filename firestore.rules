@@ -10,9 +10,13 @@ service cloud.firestore {
     function hasMe() { return signedIn() && exists(userPath()); }
     function me() { return get(userPath()).data; }
     function active() { return hasMe() && me().get('active', false) == true; }
-    function isOwner() { return active() && me().role == 'owner'; }
-    function isStaff() { return active() && (me().role == 'owner' || me().role == 'staff'); }
-    function lvl(sec) { return isOwner() ? 'edit' : (isStaff() ? me().get('perms', {}).get(sec, 'none') : 'none'); }
+    function role() { return active() ? me().get('role', '') : ''; }
+    function isOwner() { return role() == 'owner'; }
+    function isStaff() { return role() in ['owner', 'staff']; }
+    function lvl(sec) {
+      let r = role();   // looked up once: every request has a limit of 1,000 checks
+      return r == 'owner' ? 'edit' : (r == 'staff' ? me().get('perms', {}).get(sec, 'none') : 'none');
+    }
     function canRead(sec) { return lvl(sec) in ['view', 'edit']; }
     function canEdit(sec) { return lvl(sec) == 'edit'; }
     function canSeeCheckins() { return canRead('checkins') || canRead('attendance'); }
@@ -130,12 +134,15 @@ service cloud.firestore {
       allow read: if prAdmin();
       allow create: if prEditor() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
+    // This block is checked for every collection, so each line tests the name first: Firebase refuses a request
+    // that needs more than 1,000 checks in total, and that once blocked staff permission requests.
+    function isPr(col) { return col.matches('pr_.*'); }
     match /{col}/{id} {
-      allow read: if (prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups')
-        || (canRead('incentives') && col in prEdit());   // Incentives: the month's registered plots and who sold them (sq ft credit)
-      allow write: if (prAdmin() && (col in prEdit() || col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid);
-      allow create, update: if prEditor() && col in prDetails();
-      allow update: if prEditor() && col in prPlots() && plotMoveOk(col, id);
+      allow read: if isPr(col) && ((prOk() && col in prPublic()) || (prEditor() && (col in prEdit() || col in prOwner())) || (prAdmin() && col == 'pr_backups')
+        || (canRead('incentives') && col in prEdit()));   // Incentives: the month's registered plots and who sold them (sq ft credit)
+      allow write: if isPr(col) && ((prAdmin() && (col in prEdit() || col in prOwner() || col == 'pr_backups')) || (prOk() && col == 'pr_people' && id == request.auth.uid));
+      allow create, update: if isPr(col) && col in prDetails() && prEditor();
+      allow update: if isPr(col) && col in prPlots() && prEditor() && plotMoveOk(col, id);
     }
 
     // company phone numbers / SIM cards: same access as the Employees section
@@ -176,9 +183,10 @@ service cloud.firestore {
         && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 300
         && (d.type != 'late' || (d.time > '10:15' && d.time <= '12:00'))
         && (d.type != 'early' || (d.time >= '15:30' && d.time < '18:15'))
-        && (d.type != 'in' || (d.time >= '07:00' && d.time <= '20:00' && d.date < istDate()))
-        && (d.type != 'out' || (d.time >= '10:00' && d.time <= '23:59' && d.date < istDate()))
-        && (d.type != 'back' || (d.time >= '07:00' && d.time <= '20:00' && d.date <= istDate()))
+        && (!(d.type in ['in', 'back']) || (d.time >= '07:00' && d.time <= '20:00'))
+        && (d.type != 'out' || (d.time >= '10:00' && d.time <= '23:59'))
+        && (!(d.type in ['in', 'out']) || d.date < istDate())
+        && (d.type != 'back' || d.date <= istDate())
         && (d.type != 'forgive' || d.date <= istDate());
     }
     match /perms/{id} {
