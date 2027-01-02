@@ -3300,7 +3300,7 @@ function perm(v){
   if(v==="checkins") return "none";   // merged into Attendance
   if(v==="faceatt") return (isOwnerV || (isStaffU() && ME.perms?.attendance==="edit")) ? "edit" : "none";   // face registration: owner and Attendance editors
   if(v==="incentives") return isOwnerV ? "edit" : (isStaffU() && ["view","edit"].includes(ME.perms?.incentives) ? ME.perms.incentives : "none");   // administrators, and logins given Incentives access
-  if(v==="myinc") return "none";   // incentives show on the Pay screen and payslip instead
+  if(v==="myinc") return "none";   // incentives show on the Pay screen instead; the payslip is salary only
   if(SELF_VIEWS.includes(v)) return myEmp() ? "edit" : "none";
   if(v==="selftest") return "edit";
   if(v==="home") return hubChoices().length >= 2 ? "edit" : "none";   // the landing page, when there is more than one place to go
@@ -6348,9 +6348,6 @@ async function downloadSlip(id, btn, ymArg, rowArg){
   doc.setFontSize(8.5); doc.text("Rupees " + inWords(p.net) + " only", M+5, y+13.5);
   doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.text(rs(p.net), W-M-5, y+11.5, {align:"right"});
   y += 28;
-  { const incT = rowArg ? (paidInc()[`${id}_${ym}`]?.total) : (incPaid(ym) ? S.inc[ym]?.final?.[id]?.total : null);
-    if(incT){ doc.setDrawColor(...line); doc.setFillColor(...soft); doc.roundedRect(M, y-6, W-2*M, 14, 3, 3, "F"); doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(...ink);
-      doc.text("Incentive for " + monthName(ym) + " (paid on " + fmtD((rowArg ? paidInc()[`${id}_${ym}`]?.paidOn : S.inc[ym]?.paidOn) || incDue(ym)) + ")", M+5, y+2.5); doc.setFont("helvetica","bold"); doc.text(rs(incT), W-M-5, y+2.5, {align:"right"}); y += 16; } }
   if(p.unmarked){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...mute); doc.text(`${p.unmarked} day${p.unmarked>1?"s":""} without an attendance mark counted as paid.`, M, y); y += 6; }
   doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...mute);
   doc.text("This is a computer-generated payslip and does not require a signature.", W/2, 280, {align:"center"});
@@ -7435,7 +7432,7 @@ if("serviceWorker" in navigator){
 
 // Version check: whenever the app is opened or brought back to the front, ask GitHub for the latest version number.
 // If it is newer than what is running, reload (straight away if nothing is open, otherwise offer a button).
-window.APP_VERSION = "20261228120000";
+window.APP_VERSION = "20270102072827";
 (function(){
   let busy = false, shown = false;
   function bar(v){ if(shown) return; shown = true; const b = document.createElement("button"); b.className = "upd-bar"; b.textContent = "New version ready — tap to update"; b.onclick = () => go(v); document.body.appendChild(b); }

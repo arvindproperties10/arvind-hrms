@@ -2,7 +2,7 @@
 // The app opens from the copy saved on the phone while a fresh copy is fetched from GitHub in the background
 // (bypassing GitHub's edge cache). If the fresh copy is different, the open app is told and updates itself
 // straight away when nothing is open, or shows "New version ready".
-const CACHE = "ap-hrms-v15";
+const CACHE = "ap-hrms-v16";
 const SHELL = ["./", "./fb.js", "./manifest.webmanifest", "./icons/sp26-icon-192.png", "./icons/sp26-icon-512.png", "./icons/sp26-icon-maskable-512.png", "./icons/sp26-apple-touch-icon.png"];
 const SDK = "https://www.gstatic.com/firebasejs/";
 const ROOT = new URL("./", self.registration.scope).href;
